@@ -256,7 +256,7 @@ static const char *protocol_key_to_nvs(uint16_t key)
     case WCNC_CFG_PIN_ETH_MOSI:    return "p_emosi";
     case WCNC_CFG_PIN_ETH_MISO:    return "p_emiso";
     case WCNC_CFG_PIN_ETH_SCLK:    return "p_esclk";
-    case WCNC_CFG_PIN_ETH_INT:     return "p_eint";
+    case WCNC_CFG_PIN_ETH_CS:      return "p_eint";    /* (named when that pin was the interrupt) */
     case WCNC_CFG_PIN_ETH_SPI_HOST: return "p_espi";
     default:
         /* I/O module pin assignments: 0x0620..0x062F */
@@ -381,7 +381,7 @@ static uint8_t protocol_key_default_u8(uint16_t key)
     if ((key >= WCNC_CFG_PIN_STEP_X && key <= WCNC_CFG_PIN_MISC_OUT4) ||
         (key >= WCNC_CFG_PIN_ENCODER_A && key <= WCNC_CFG_PIN_ENCODER_INDEX) ||
         (key >= WCNC_CFG_PIN_MISC_IN0 && key <= WCNC_CFG_PIN_MISC_IN3) ||
-        (key >= WCNC_CFG_PIN_ETH_MOSI && key <= WCNC_CFG_PIN_ETH_INT))
+        (key >= WCNC_CFG_PIN_ETH_MOSI && key <= WCNC_CFG_PIN_ETH_CS))
         return (uint8_t)pin_layout_default(key);
     return 0;
 

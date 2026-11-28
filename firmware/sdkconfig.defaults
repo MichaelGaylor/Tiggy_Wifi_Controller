@@ -18,6 +18,11 @@ CONFIG_ETH_ENABLED=y
 CONFIG_ETH_USE_SPI_ETHERNET=y
 CONFIG_ETH_SPI_ETHERNET_W5500=y
 
+# Ethernet on a cable with no DHCP server (straight to the computer, or a
+# switch without a router): the controller takes an address of its own in
+# 169.254.x.x, as Windows does there, and goes on asking DHCP
+CONFIG_LWIP_AUTOIP=y
+
 # LWIP tuning
 CONFIG_LWIP_UDP_RECVMBOX_SIZE=16
 

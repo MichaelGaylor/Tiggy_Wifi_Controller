@@ -1,14 +1,14 @@
 /*
- * WiFi CNC Controller - Ethernet Manager (W5500 SPI)
+ * WiFi CNC Controller - Ethernet (W5500 module on SPI)
  *
- * Optional Ethernet connectivity via W5500 SPI module.
- * If a W5500 is detected at boot, Ethernet is used instead of WiFi.
- * If no W5500 is found, the system falls back to WiFi silently.
+ * A W5500 module, if one is fitted, is found at start-up and kept from then
+ * on: a cable plugged in later, or a computer switched on later, is noticed.
+ * See eth_manager.c for the wiring, the address the controller takes and
+ * what becomes of WiFi.
  *
- * Pin assignments are configurable via saved settings (Protocol Tester).
- * Default pins for the Tiggy Pro board:
- *   MOSI = GPIO 45, MISO = GPIO 46, SCLK = GPIO 0, INT = GPIO 47
- *   CS tied to GND (always selected), RESET tied to 3.3V (always active)
+ * The pins can be changed in the saved settings.  As the boards come:
+ *   MOSI = GPIO 45, MISO = GPIO 46, clock = GPIO 0, chip select = GPIO 47
+ *   The module's reset to 3.3 V; its interrupt output is not connected.
  */
 
 #ifndef ETH_MANAGER_H
@@ -18,17 +18,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/*
- * Initialize W5500 Ethernet.
- * Returns true if Ethernet link is up and IP assigned.
- * Returns false if W5500 not detected or link failed (caller should use WiFi).
- */
-bool eth_manager_init(void);
+typedef enum {
+    ETH_NONE = 0,       /* no module answers: the network is WiFi */
+    ETH_NO_CABLE,       /* a module, but nothing on its cable yet: WiFi is to be started as well */
+    ETH_IN_USE,         /* a module and a link: Ethernet alone, WiFi stays off */
+} eth_found_t;
 
-/* Check if Ethernet is connected and has an IP address */
+/* Look for the module and start it.  Returns within a few seconds. */
+eth_found_t eth_manager_init(void);
+
+/* True while Ethernet has a link and an address */
 bool eth_is_connected(void);
 
-/* Get current Ethernet IP address as string. Returns "0.0.0.0" if not connected. */
+/* The Ethernet address as text, "0.0.0.0" if there is none */
 void eth_get_ip_string(char *buf, size_t buf_len);
 
 #endif /* ETH_MANAGER_H */

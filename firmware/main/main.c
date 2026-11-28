@@ -87,11 +87,11 @@ void app_main(void)
     nvs_config_init();
     ESP_LOGI(TAG, "Configuration loaded from NVS");
 
-    /* The GPIO interrupt service: the Ethernet chip's interrupt and the
-     * spindle sensor's pulse input use it.  It belongs to the core it is
-     * first asked for from, so it is installed from a task on the motion
-     * core - the quiet one, where the time a pulse is noticed is not at the
-     * mercy of the network - and before anything else can settle it. */
+    /* The GPIO interrupt service: the spindle sensor's pulse input uses it.
+     * It belongs to the core it is first asked for from, so it is installed
+     * from a task on the motion core - the quiet one, where the time a pulse
+     * is noticed is not at the mercy of the network - and before anything
+     * else can settle it. */
     boot_stage("gpio_isr_service");
     xTaskCreatePinnedToCore(gpio_isr_service_task, "gpio_isr", 3072, xTaskGetCurrentTaskHandle(),
                             CFG_TASK_MOTION_PRIORITY, NULL, CFG_TASK_MOTION_CORE);
@@ -139,11 +139,13 @@ void app_main(void)
     boot_stage("esp_event_loop_create_default");
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
-    /* 7. Try Ethernet first (W5500 SPI), fall back to WiFi if not available */
+    /* 7. Ethernet if a module is fitted and its cable is live; otherwise
+     *    WiFi - with a module but no link yet, until there is one
+     *    (eth_manager.c) */
     boot_stage("eth_manager_init");
-    bool eth_ok = eth_manager_init();
-    if (eth_ok) {
-        ESP_LOGI(TAG, "Ethernet connected - WiFi disabled");
+    eth_found_t eth = eth_manager_init();
+    if (eth == ETH_IN_USE) {
+        ESP_LOGI(TAG, "On Ethernet: WiFi is not started");
     } else {
         boot_stage("wifi_manager_init");
         wifi_manager_init();

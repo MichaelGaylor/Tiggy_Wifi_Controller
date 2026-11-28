@@ -581,23 +581,28 @@ if (st.max_rate[i] &gt; CFG_MAX_AGGREGATE_STEP_RATE)
 <!-- ============================================================ -->
 <h2 id="ethernet-setup">Ethernet (W5500) Setup</h2>
 <p>
-  The Tiggy Pro board supports wired Ethernet via an external W5500 SPI module (such as the
-  USR-ES1 breakout board). When a W5500 module is connected, the firmware automatically uses
-  Ethernet instead of WiFi. If no module is detected at power-on, WiFi starts as normal.
-  All your existing software (Mach3 plugin, LinuxCNC, G-code senders) works identically over
-  Ethernet &mdash; the only difference is you connect via a network cable instead of WiFi.
+  The Tiggy Pro board takes wired Ethernet from a W5500 SPI module (such as the USR-ES1).
+  With a module fitted and its cable live, the controller is on Ethernet and WiFi is off.
+  The Mach3 plugin, LinuxCNC and G-code senders work over it exactly as they do over WiFi:
+  the same ports, the same protocol.
 </p>
+<div class="warning">
+  <strong>The wiring changed with firmware 1.2.</strong> Earlier instructions tied the module&rsquo;s
+  chip select (CS) to GND and took its interrupt (INT) to GPIO 47. A W5500 wired like that is found
+  and then never works: the chip takes the beginning and the end of every transfer from CS, and with
+  CS held low it understands only the first one after power-on. CS now goes to GPIO 47, and INT is
+  left unconnected.
+</div>
 
 <h3>What You Need</h3>
 <ul>
-  <li>A <strong>USR-ES1</strong> or similar W5500 SPI-to-Ethernet module (available for a few pounds on Amazon/eBay/AliExpress)</li>
-  <li>5 jumper wires (female-to-female Dupont)</li>
+  <li>A <strong>USR-ES1</strong> or similar W5500 SPI-to-Ethernet module</li>
+  <li>7 jumper wires (female-to-female Dupont)</li>
   <li>A standard Ethernet cable (Cat5e or better)</li>
-  <li>A router or switch on your local network</li>
+  <li>A router or switch on your network &mdash; or nothing at all: the cable can go straight to the computer</li>
 </ul>
 
 <h3>Wiring Diagram</h3>
-<p>Connect the W5500 module to the ESP32-S3-DevKitC using these 5 wires, plus power:</p>
 <div class="diagram">
   USR-ES1 W5500 Module            ESP32-S3-DevKitC (Tiggy Pro board)
   ========================        ====================================
@@ -607,14 +612,14 @@ if (st.max_rate[i] &gt; CFG_MAX_AGGREGATE_STEP_RATE)
   MOSI  ───────────────────────── GPIO 45
   MISO  ───────────────────────── GPIO 46
   SCLK  ───────────────────────── GPIO 0  (BOOT button pin, safe after startup)
-  CS    ── tie to GND ──────────── (not connected to ESP32, tied to module GND)
-  INT   ───────────────────────── GPIO 47
-  RST   ── tie to 3.3V ────────── (not connected to ESP32, tied to module 3V3)
+  CS    ───────────────────────── GPIO 47
+  RST   ───────────────────────── 3V3 pin
+  INT   ── not connected
 </div>
 <div class="info">
-  <strong>Why CS is tied to GND:</strong> The W5500 is the only device on the SPI bus, so it&rsquo;s
-  always selected. This saves a GPIO pin. If you later add other SPI devices, you can reassign a
-  GPIO for CS using the Protocol Tester.
+  <strong>No interrupt wire:</strong> the board has no pin to spare for it. The firmware asks the
+  module every millisecond whether a packet has arrived instead, which costs a millisecond at most
+  and is far inside what the motion buffer covers.
 </div>
 
 <h3>Pin Summary</h3>
@@ -623,40 +628,53 @@ if (st.max_rate[i] &gt; CFG_MAX_AGGREGATE_STEP_RATE)
   <tr><td>MOSI</td><td>45</td><td>SPI data out (ESP32 &rarr; W5500)</td></tr>
   <tr><td>MISO</td><td>46</td><td>SPI data in (W5500 &rarr; ESP32)</td></tr>
   <tr><td>SCLK</td><td>0</td><td>SPI clock</td></tr>
-  <tr><td>INT</td><td>47</td><td>Interrupt (was Misc Input 2, reassigned for Ethernet)</td></tr>
-  <tr><td>CS</td><td>&mdash;</td><td>Tie to GND (always selected)</td></tr>
-  <tr><td>RST</td><td>&mdash;</td><td>Tie to 3.3V (always running)</td></tr>
+  <tr><td>CS</td><td>47</td><td>Chip select</td></tr>
+  <tr><td>RST</td><td>&mdash;</td><td>Tie to 3.3V</td></tr>
+  <tr><td>INT</td><td>&mdash;</td><td>Not connected</td></tr>
   <tr><td>3.3V</td><td>3V3</td><td>Power supply</td></tr>
   <tr><td>GND</td><td>GND</td><td>Ground</td></tr>
 </table>
 
 <h3>Changing the Pins</h3>
 <p>
-  The default pins work out of the box with no configuration. If your board uses different GPIOs,
+  The default pins work with no configuration. If your board uses different GPIOs,
   open the <strong>Protocol Tester</strong> (connect via WiFi first), go to the <strong>Pins</strong> tab,
-  and change the Ethernet pin fields (Eth MOSI, Eth MISO, Eth SCLK, Eth INT). Click
+  and change the Ethernet pin fields (Eth MOSI, Eth MISO, Eth SCLK, Eth CS). Click
   <strong>Write &amp; Save</strong> and reboot the controller.
 </p>
 
-<h3>How It Works</h3>
+<h3>Ethernet or WiFi</h3>
 <ol>
-  <li>On power-up, the firmware tries to initialise the W5500 over SPI</li>
-  <li>If a W5500 responds, the firmware uses Ethernet and waits up to 5 seconds for a DHCP address</li>
-  <li>If Ethernet gets an IP address, WiFi is not started &mdash; everything runs over Ethernet</li>
-  <li>If no W5500 is found (or no Ethernet cable plugged in), WiFi starts as normal</li>
+  <li>On power-up the firmware looks for a W5500. With none there, the controller uses WiFi as always.</li>
+  <li>With a module and a live cable, the controller is on Ethernet and WiFi is not started.</li>
+  <li>With a module but no live cable yet &mdash; not plugged in, or the computer at the other end still
+      switched off &mdash; WiFi starts as it would without a module, and Ethernet waits. When the cable
+      comes alive, Ethernet takes over and WiFi is switched off until the next power-on. (A program that
+      is connected over WiFi at that moment is not cut off: WiFi goes when it disconnects.)</li>
 </ol>
 <p>
-  <strong>Nothing else changes.</strong> The same TCP/UDP ports, the same protocol, the same
-  software on the PC side. Your Mach3 plugin, LinuxCNC HAL, or G-code sender connects by IP
-  address &mdash; it doesn&rsquo;t matter whether that IP came from WiFi or Ethernet.
+  So it does not matter whether the controller or the computer is switched on first, and a controller
+  with its cable pulled out can still be reached over WiFi after a power-cycle.
 </p>
 
+<h3>The Controller&rsquo;s Address</h3>
+<ul>
+  <li><strong>From your router</strong>, like any other device, where there is one (DHCP).</li>
+  <li><strong>With no router</strong> &mdash; a cable straight to the computer, or a switch with nothing
+      else on it &mdash; nobody hands out addresses. After a few seconds the controller takes one of its
+      own that begins 169.254, the same one every time. The computer needs an address of the same kind
+      on that port. Windows gives itself one after about a minute with nothing to set. On Linux, set the
+      wired connection&rsquo;s IPv4 method to <em>Link-Local Only</em>
+      (<code>nmcli connection modify "Wired connection 1" ipv4.method link-local</code>).
+      The software then finds the controller by itself.</li>
+  <li><strong>A fixed address</strong>, if you would rather: set the IP mode to static with an address and
+      a netmask (Protocol Tester, network settings). On a controller with an Ethernet module that address
+      is used on Ethernet at once, without asking a router.</li>
+</ul>
+
 <div class="warning">
-  <strong>Note:</strong> Ethernet uses GPIO 47, which was previously Misc Input 2 (reducing the
-  Pro board from 4 to 3 misc inputs). If you don&rsquo;t need Ethernet, you can reassign GPIO 47
-  back to Misc Input 2
-  in the Protocol Tester Pins tab. The Tiggy Standard board (S3-Zero) is not affected &mdash; it has
-  no Ethernet support and keeps its original pin assignments.
+  <strong>Note:</strong> Ethernet uses GPIO 45, 46, 0 and 47. The Tiggy Standard board (S3-Zero) has no
+  Ethernet and keeps its own pin assignments.
 </div>
 
 

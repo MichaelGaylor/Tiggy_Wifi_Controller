@@ -17,6 +17,13 @@
 /* Initialize WiFi subsystem and begin connection attempt */
 void wifi_manager_init(void);
 
+/* WiFi was started by wifi_manager_init(), and that has finished */
+bool wifi_manager_running(void);
+
+/* Switch WiFi off until the next power-on (the controller is on Ethernet).
+ * To be called from an esp_timer callback. */
+void wifi_manager_stop(void);
+
 /* Check if WiFi is connected in STA mode */
 bool wifi_is_connected(void);
 

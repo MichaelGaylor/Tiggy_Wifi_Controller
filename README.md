@@ -18,7 +18,7 @@ Firmware and LinuxCNC builds are created automatically via GitHub Actions.
 ## Features
 
 - Up to **6 axes** (X, Y, Z, A, B, C) with independent step/direction control
-- **WiFi or Ethernet** (W5500) connectivity -- auto-detected, no configuration needed
+- **WiFi or Ethernet** (W5500) connectivity -- auto-detected, no configuration needed; Ethernet through a router or with the cable straight to the computer
 - Motion streamed from the host as timed segments with acknowledgement: evenly spaced pulses, and lost or repeated packets can never lose or repeat a step
 - Safe when the host goes away: host watchdog, jog deadman, outputs off on E-stop
 - GRBL-compatible serial/telnet interface for standalone use

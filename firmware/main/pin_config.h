@@ -198,7 +198,7 @@
 #define PIN_ETH_MOSI        GPIO_NUM_45
 #define PIN_ETH_MISO        GPIO_NUM_46
 #define PIN_ETH_SCLK        GPIO_NUM_0
-#define PIN_ETH_INT         GPIO_NUM_47
+#define PIN_ETH_CS          GPIO_NUM_47     /* chip select (the module's interrupt output is not used) */
 #define PIN_ETH_SPI_HOST    2
 
 #endif /* BOARD_ESP32S3_DEVKITC_QUAD */
@@ -280,7 +280,7 @@
 #define PIN_ETH_MOSI        GPIO_NUM_45
 #define PIN_ETH_MISO        GPIO_NUM_46
 #define PIN_ETH_SCLK        GPIO_NUM_0
-#define PIN_ETH_INT         GPIO_NUM_47
+#define PIN_ETH_CS          GPIO_NUM_47     /* chip select (the module's interrupt output is not used) */
 #define PIN_ETH_SPI_HOST    2
 
 #endif /* BOARD_ESP32S3_DEVKITC_OCTAL */

@@ -8,7 +8,7 @@
 #include "gcode_telnet.h"
 #include "gcode_interface.h"
 #include "gcode_parser.h"
-#include "../network/wifi_manager.h"
+#include "../network/udp_server.h"
 
 #include <string.h>
 #include <sys/socket.h>
@@ -122,8 +122,9 @@ void gcode_telnet_task(void *pvParameters)
 {
     ESP_LOGI(TAG, "Telnet server starting on port %d", GCODE_TELNET_PORT);
 
-    /* Wait for WiFi */
-    while (!wifi_is_connected() && !wifi_is_ap_mode()) {
+    /* Wait for the network: WiFi or Ethernet.  (It used to wait for WiFi,
+     * which on a controller on Ethernet never came.) */
+    while (!network_is_up()) {
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 

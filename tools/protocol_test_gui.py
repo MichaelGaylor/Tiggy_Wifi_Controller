@@ -58,7 +58,7 @@ from protocol_test import (
     CFG_IO_PIN_COUNT, CFG_IO_DIR_MASK, CFG_IO_PULLUP_MASK, CFG_IO_INVERT_MASK,
     CFG_IO_PIN_BASE,
     CFG_PIN_ETH_MOSI, CFG_PIN_ETH_MISO, CFG_PIN_ETH_SCLK,
-    CFG_PIN_ETH_INT, CFG_PIN_ETH_SPI_HOST,
+    CFG_PIN_ETH_CS, CFG_PIN_ETH_SPI_HOST,
     VAL_UINT8, VAL_UINT16, VAL_UINT32, VAL_FLOAT,
     STATES, MAX_AXES, CONFIG_VALUE_LEN,
     crc16_ccitt, build_header, finalize_packet, validate_packet,
@@ -103,7 +103,7 @@ PIN_SINGLE_KEYS = [
     ("Eth MOSI",    CFG_PIN_ETH_MOSI),
     ("Eth MISO",    CFG_PIN_ETH_MISO),
     ("Eth SCLK",    CFG_PIN_ETH_SCLK),
-    ("Eth INT",     CFG_PIN_ETH_INT),
+    ("Eth CS",      CFG_PIN_ETH_CS),
     ("Eth SPI#",    CFG_PIN_ETH_SPI_HOST),
 ]
 

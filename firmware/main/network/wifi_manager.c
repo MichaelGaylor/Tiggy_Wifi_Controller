@@ -12,6 +12,10 @@
  * controller that was powered up before its router still gets on line by
  * itself; the access point is closed again once that has happened and
  * nobody is using it.
+ *
+ * On a controller with an Ethernet module WiFi is not started at all while
+ * the cable is live, and is switched off again (wifi_manager_stop) when a
+ * cable that was dead at start-up comes alive: see eth_manager.c.
  */
 
 #include "wifi_manager.h"
@@ -50,6 +54,7 @@ static bool s_want_sta = false;
 static uint32_t s_reconnect_delay_ms = CFG_WIFI_RECONNECT_BASE_MS;
 static esp_timer_handle_t s_retry_timer = NULL;
 static esp_timer_handle_t s_ap_close_timer = NULL;
+static volatile bool s_running = false;         /* started, and wifi_manager_init() has finished doing so */
 
 /* ===================================================================
  * Timers (they run in the timer task, so the event task never sleeps)
@@ -257,6 +262,28 @@ void wifi_manager_init(void)
         ESP_LOGW(TAG, "'%s' not joined yet: opening the set-up access point and trying on", ssid);
         start_ap_mode(true);
     }
+    s_running = true;
+}
+
+bool wifi_manager_running(void)
+{
+    return s_running;
+}
+
+/* Called from the timer task, as the two timers above are: none of the
+ * three can find WiFi half stopped. */
+void wifi_manager_stop(void)
+{
+    if (!s_running) return;
+    s_running = false;
+    s_want_sta = false;                 /* (nothing tries to join again) */
+    esp_timer_stop(s_retry_timer);
+    esp_timer_stop(s_ap_close_timer);
+    if (s_ap_mode) captive_portal_stop();
+    s_ap_mode = false;
+    s_connected = false;
+    esp_err_t err = esp_wifi_stop();
+    if (err != ESP_OK) ESP_LOGW(TAG, "WiFi did not stop: %s", esp_err_to_name(err));
 }
 
 /* ===================================================================

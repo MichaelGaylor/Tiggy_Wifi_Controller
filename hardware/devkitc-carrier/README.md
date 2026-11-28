@@ -6,6 +6,8 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 
 > **Status: not yet built.** The schematic passes KiCad's electrical rule check and the routed board its design rule check (no violations, nothing unconnected, board and schematic in agreement), but no board has been made or powered. Check it against your own parts before ordering - above all the Ethernet module's pin order (below) and the relays.
 
+> **The Ethernet socket of revision A does not suit firmware 1.2 and is to be redrawn.** It was drawn for the arrangement the firmware had before: the module's chip select switched to 0 V (Q1) and its interrupt output on GPIO 47. A W5500 with its chip select held low understands only the first transfer after power-on, so that arrangement never worked. Firmware 1.2 drives chip select from GPIO 47 and does not use the interrupt. The board will be changed to match once the new arrangement has been run on a bench; until then, do not order revision A if you want Ethernet.
+
 ## What is on it
 
 | | |
@@ -18,7 +20,7 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 | Spindle sensor | Its own six-way plug: 5 V, 0 V, A, B, Z. Encoder with or without index, or a single sensor on Z. 5 V pull-ups (open-collector sensors connect directly), Schmitt triggers, good for the 250 000 lines a second the firmware reads. Without a sensor the three are auxiliary inputs 2 to 4. With six axes, A and B are the limit/home inputs of the B and C axes. |
 | Outputs | Three relays (Omron G5LE-1, 5 V coil) on auxiliary outputs 1 to 3, each switched by a MOSFET so the coil gets its full 5 V; changeover contacts on three-way plugs, an LED each. With the jumpers set for four axes. |
 | Spindle speed | The spindle PWM as 0 to 10 V for a frequency converter (needs 12 V or more at the supply terminal), and as a 5 V PWM signal. The charge pump output (four axes) is on the same plug. |
-| Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order). |
+| Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order). **Not usable as drawn - see the note below.** |
 
 Plugs are Phoenix MC 1,5/..-G-3,81 (signals) and MSTBA 2,5/..-G-5,08 (supply, relays), or the many compatible "15EDG" parts.
 
