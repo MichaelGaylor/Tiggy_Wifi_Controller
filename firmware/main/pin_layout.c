@@ -37,7 +37,7 @@
 #define PIN_ETH_MOSI    GPIO_NUM_NC
 #define PIN_ETH_MISO    GPIO_NUM_NC
 #define PIN_ETH_SCLK    GPIO_NUM_NC
-#define PIN_ETH_INT     GPIO_NUM_NC
+#define PIN_ETH_CS      GPIO_NUM_NC
 #endif
 
 static int s_layout = -1, s_sensor = -1;
@@ -105,7 +105,7 @@ static gpio_num_t board_default(uint16_t key)
     case WCNC_CFG_PIN_ETH_MOSI:      return PIN_ETH_MOSI;
     case WCNC_CFG_PIN_ETH_MISO:      return PIN_ETH_MISO;
     case WCNC_CFG_PIN_ETH_SCLK:      return PIN_ETH_SCLK;
-    case WCNC_CFG_PIN_ETH_INT:       return PIN_ETH_INT;
+    case WCNC_CFG_PIN_ETH_CS:        return PIN_ETH_CS;
     default:                         return GPIO_NUM_NC;
     }
 }

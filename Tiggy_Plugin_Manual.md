@@ -55,7 +55,7 @@ A new controller has no network set up, so it opens its own:
 
 If the controller cannot join your network when it is switched on - the router is still starting, say - it opens the TiggyCNC-xxxx network again so that you can reach it, keeps trying your network in the background, and closes its own network once it is connected. You never need to power-cycle it to get it back on line.
 
-**Wired Ethernet.** With a W5500 Ethernet module fitted and a cable plugged in, the controller uses Ethernet instead of WiFi with no settings to change (see section 8).
+**Wired Ethernet.** With a W5500 Ethernet module fitted and its cable live, the controller uses Ethernet instead of WiFi with no settings to change - through your router, or with the cable straight from the controller to the PC (see section 8).
 
 ### 3.2 The plugin
 
@@ -300,11 +300,16 @@ Tick Active Low for an input that is connected to ground when its button is pres
 | MOSI | GPIO 45 |
 | MISO | GPIO 46 |
 | SCLK | GPIO 0 |
-| INT | GPIO 47 |
-| CS | GND |
+| CS | GPIO 47 |
 | RST | 3.3V |
+| INT | not connected |
 
-With the module fitted and a cable plugged in at power-on, the controller uses Ethernet.
+(Earlier instructions tied CS to GND and took INT to GPIO 47. A module wired that way is found and then never works: rewire CS, and leave INT off.)
+
+- **Ethernet or WiFi.** A live cable means Ethernet, and WiFi is off. If the cable is not live when the controller is switched on - not plugged in, or the PC at the other end still off - the controller starts WiFi as it would without a module; when the cable comes alive it goes over to Ethernet and switches WiFi off until it is next powered up. A program that is connected over WiFi at that moment is not cut off. So it does not matter which of PC and controller you switch on first.
+- **Through a router**, the controller gets its address from the router like any other device.
+- **Straight from the PC's network socket to the controller**, with no router, there is nobody to hand out addresses. After a few seconds the controller gives itself one beginning 169.254 - the same one every time - and Windows does the same for that socket after about a minute ("Unidentified network" is what it should say). There is nothing to set; the plugin looks on every network connection of the PC and finds the controller there.
+- **A fixed address**, if you want one, is the controller's static address setting: on a controller with an Ethernet module it is used on Ethernet at once, and the PC's socket then needs a fixed address of the same range.
 
 **Ports**, should a firewall need them: TCP 58429 and UDP 58427, both from the PC to the controller. Nothing has to be opened for incoming traffic on the PC.
 

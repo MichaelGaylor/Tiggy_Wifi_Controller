@@ -65,7 +65,7 @@ static const job_t JOBS[] = {
     { WCNC_CFG_PIN_MISC_IN0, "aux in 1", false },  { WCNC_CFG_PIN_MISC_IN1, "aux in 2", false },
     { WCNC_CFG_PIN_MISC_IN2, "aux in 3", false },  { WCNC_CFG_PIN_MISC_IN3, "aux in 4", false },
     { WCNC_CFG_PIN_ETH_MOSI, "Ethernet MOSI", true }, { WCNC_CFG_PIN_ETH_MISO, "Ethernet MISO", false },
-    { WCNC_CFG_PIN_ETH_SCLK, "Ethernet clock", true }, { WCNC_CFG_PIN_ETH_INT, "Ethernet interrupt", false },
+    { WCNC_CFG_PIN_ETH_SCLK, "Ethernet clock", true }, { WCNC_CFG_PIN_ETH_CS, "Ethernet chip select", true },
 };
 #define NUM_JOBS ((int)(sizeof(JOBS) / sizeof(JOBS[0])))
 
@@ -166,7 +166,7 @@ int main(void)
                                  (k >= WCNC_CFG_PIN_LIMIT_X && k <= WCNC_CFG_PIN_LIMIT_A);
                 bool fixed = axis_xyza || k == WCNC_CFG_PIN_ENABLE || k == WCNC_CFG_PIN_PROBE || k == WCNC_CFG_PIN_ESTOP ||
                              k == WCNC_CFG_PIN_SPINDLE || k == WCNC_CFG_PIN_LED ||
-                             (k >= WCNC_CFG_PIN_ETH_MOSI && k <= WCNC_CFG_PIN_ETH_INT);
+                             (k >= WCNC_CFG_PIN_ETH_MOSI && k <= WCNC_CFG_PIN_ETH_CS);
                 if (fixed) CHECK(pin_of(k) == base[j], "%s: %s moved from GPIO %d to %d", where, JOBS[j].name, base[j], pin_of(k));
             }
 

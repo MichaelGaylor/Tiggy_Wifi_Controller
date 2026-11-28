@@ -44,7 +44,7 @@
 #define CFG_WIFI_RECONNECT_MAX_MS       5000    /* Max reconnect delay */
 #define CFG_WIFI_STA_TIMEOUT_MS         10000   /* STA mode timeout before AP fallback */
 
-#define CFG_ETH_TIMEOUT_MS              5000    /* W5500 detection + DHCP timeout */
+#define CFG_ETH_LINK_WAIT_MS            4000    /* at start-up a live cable has this long to show its link before WiFi is started too */
 
 #define CFG_AP_SSID_PREFIX              "TiggyCNC-"
 #define CFG_AP_DEFAULT_PASSWORD         "12345678"

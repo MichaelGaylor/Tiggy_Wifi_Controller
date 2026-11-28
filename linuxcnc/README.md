@@ -75,6 +75,29 @@ routers, virtual machines), give the address instead: `ADDRESS = 192.168.1.50`.
 Until the controller is found LinuxCNC stays in E-stop, and after a few
 seconds says so on screen.
 
+### Ethernet
+
+With a W5500 module on the controller and its cable live, the controller is
+on Ethernet and its WiFi is off. (How the module is wired is in the
+engineering reference; it changed with firmware 1.2.) Through a router there
+is nothing to set.
+
+With the cable straight from the computer to the controller there is no
+router to hand out addresses. The controller then gives itself one beginning
+169.254 - the same one every time - and the computer's wired connection has
+to be told to do the same, once:
+
+```bash
+nmcli connection show                 # what the wired connection is called
+nmcli connection modify "Wired connection 1" ipv4.method link-local
+nmcli connection up "Wired connection 1"
+```
+
+(or in the desktop's network settings: the wired connection, IPv4, "Link-Local
+Only"). `ADDRESS = auto` then finds the controller, whichever of the two was
+switched on first. A WiFi connection the computer has for the internet is not
+disturbed by it.
+
 ## What to expect
 
 **The machine runs a fraction of a second behind LinuxCNC.** The controller

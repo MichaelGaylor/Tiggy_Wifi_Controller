@@ -165,7 +165,7 @@ CFG_IO_PIN_BASE = 0x0620  # 0x0620..0x062F = IO channel 0..15
 CFG_PIN_ETH_MOSI = 0x0700
 CFG_PIN_ETH_MISO = 0x0701
 CFG_PIN_ETH_SCLK = 0x0702
-CFG_PIN_ETH_INT = 0x0703
+CFG_PIN_ETH_CS = 0x0703           # chip select (was the interrupt)
 CFG_PIN_ETH_SPI_HOST = 0x0704
 
 # Value types
