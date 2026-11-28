@@ -583,8 +583,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "9ba79a24-733e-5e6e-8199-caa769ad1aa0")
-		(property "Reference" "R8" (at 79.2 86.43 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "0fb93c21-d332-5068-abb8-92dd6359491d")
+		(property "Reference" "R9" (at 79.2 86.43 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "10k" (at 79.2 88.93 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 76.2 87.63 0)
@@ -593,12 +593,12 @@
 		)
 		(property "Datasheet" "" (at 76.2 87.63 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 76.2 87.63 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "7d696078-aa25-5f4b-af94-3667a64f3bf3"))
-		(pin "2" (uuid "4e6d75b7-7b9f-5ca8-9bfa-cbb1dc927a12"))
+		(pin "1" (uuid "e44aa083-1cf8-5fab-85ae-aae2fcd046e8"))
+		(pin "2" (uuid "a8bbbe70-e405-597b-b195-381efac9fab5"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/26e6825e-a503-57f9-8bb5-fec60af18a34"
-					(reference "R8")
+					(reference "R9")
 					(unit 1)
 				)
 			)
@@ -760,8 +760,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "0e5a7c86-73fb-5902-aa94-ec154f18d866")
-		(property "Reference" "C6" (at 150.32 68.65 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "43aeb6a8-b9bb-5d5d-863d-360055c2f47e")
+		(property "Reference" "C9" (at 150.32 68.65 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "100n" (at 150.32 71.15 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 147.32 69.85 0)
@@ -770,12 +770,12 @@
 		)
 		(property "Datasheet" "" (at 147.32 69.85 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 147.32 69.85 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "2a98053a-1d4d-529a-b70c-f44ac64b0ba5"))
-		(pin "2" (uuid "e904c174-0c89-582d-86b3-cd2854d0067c"))
+		(pin "1" (uuid "50b82cb0-0e14-5038-9cc2-e5abfd5dad69"))
+		(pin "2" (uuid "461dad0a-b032-506b-82f7-9da0cd091d5c"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/26e6825e-a503-57f9-8bb5-fec60af18a34"
-					(reference "C6")
+					(reference "C9")
 					(unit 1)
 				)
 			)

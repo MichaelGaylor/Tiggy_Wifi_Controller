@@ -113,13 +113,14 @@ def main(netlist, out):
             net = pin_net.get((ref, pad.GetNumber()))
             if net:
                 pad.SetNet(nets[net])
-        small = ref[0] in "RCD" or ref.startswith("OK") or ref.startswith("Q") or ref.startswith("U")
+        small = ref[0] in "RCDL" or ref.startswith("OK") or ref.startswith("Q") or ref.startswith("U")
+        tiny = ref[0] in "RCDQL" or "SOT-23-6" in part["fp"]   # no room on the board for its reference
         r = fp.Reference()
         r.SetTextSize(pcbnew.VECTOR2I(mm(0.7 if small else 1.0), mm(0.7 if small else 1.0)))
         r.SetTextThickness(mm(0.1 if small else 0.15))
         if ref.startswith("H"):
             r.SetVisible(False)
-        if ref.startswith("A") or (ref[0] in "RCDQ") or "PinHeader" in part["fp"]:
+        if ref.startswith("A") or tiny or "PinHeader" in part["fp"]:
             r.SetLayer(pcbnew.F_Fab)                    # sockets, jumpers: the silkscreen says what they are; small
                                                         # parts: on the assembly drawing, not across their pads
         if ref in design.TERMINALS:                     # a connector's reference goes inside its outline
@@ -130,9 +131,12 @@ def main(netlist, out):
             r.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
             r.SetTextThickness(mm(0.12))
             r.SetTextAngleDegrees(0 if rot == 180 else 90)
-        if ref == "U1":                                 # on its own outline, clear of the parts above it
-            r.SetPosition(pt(x + 2.54, y - 4.2))
-        elif ref[0] == "U":                             # the other ICs: where the part will sit
+        if ref in design.REGULATOR:                     # packed together: the reference inside each outline is
+            r.SetVisible(False)                         # all there is room for; the values are listed beside them
+            fp.Value().SetVisible(False)
+        if "CP_Radial" in part["fp"]:                   # beside the can, clear of the capacitors above it
+            r.SetPosition(pt(x - 3.7, y))
+        if ref[0] == "U" and not tiny:                  # the ICs: where the part will sit
             r.SetPosition(pt(x, y))
             r.SetTextAngleDegrees(0)
         board.Add(fp)
@@ -171,8 +175,16 @@ def main(netlist, out):
     k.SetDoNotAllowPads(False)
     k.SetDoNotAllowFootprints(False)
 
-    # what each terminal is: beside it, clear of the connector's body
     left, right = pcbnew.GR_TEXT_H_ALIGN_LEFT, pcbnew.GR_TEXT_H_ALIGN_RIGHT
+    # the regulator's parts: what each is, in a list on the assembly drawing
+    values = {}
+    for ref in design.REGULATOR:
+        values.setdefault(by_ref[ref]["value"], []).append(ref)
+    for i, (value, refs) in enumerate(sorted(values.items(), key=lambda kv: kv[1])):
+        text(board, "%s  %s" % (", ".join(refs), value), design.REG_X - 5.5, design.REG_Y - 2.4 + 1.3 * i, size=0.8, h=right,
+             layer=pcbnew.F_Fab)
+
+    # what each terminal is: beside it, clear of the connector's body
     for ref, names in design.TERMINALS.items():
         x, y, rot = by_ref[ref]["pcb"]
         pitch = 5.08 if "MSTB" in by_ref[ref]["fp"] else 3.81

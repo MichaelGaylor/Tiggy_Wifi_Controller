@@ -56,7 +56,7 @@ CAPTIONS = {
     "Relay:G5LE-1": (8.5, -8.3, 13.5, -8.3, "left"),
     "Transistor_FET:AO3400A": (5.0, -1.3, 5.0, 1.3, "left"), "Transistor_FET:2N7002": (5.0, -1.3, 5.0, 1.3, "left"),
     "Diode:BAT54S": (0.0, 3.3, 0.0, 5.2, None),
-    "Converter_DCDC:R-78E5.0-1.0": (-5.08, -3.7, -0.6, -3.7, "left"),
+    "Regulator_Switching:AP63205WU": (-7.62, -6.6, -2.2, -6.6, "left"),
     "tiggy:ESP32-S3-DevKitC-1": (-10.16, -29.2, -4.5, -29.2, "left"),
     "tiggy:USR-ES1": (-7.62, -8.9, -2.5, -8.9, "left"),
     "Jumper:Jumper_3_Bridged12": (-5.0, -2.2, -5.0, 2.6, "right"),
@@ -166,7 +166,7 @@ def page_controller(pg):
 
 
 def page_supply(pg):
-    y = 30
+    y = 20                                                  # 12 to 24 V in
     j = pg.place("J1", *P(12, y), mirror="y")
     pg.terminals("J1", j, "L")
     f = pg.two("F", "VIN_IN", "VIN_F", P(18, y), "R")
@@ -178,19 +178,37 @@ def page_supply(pg):
     pg.wire(j["2"], P(15, y + 1), P(15, y + 3))
     pg.gnd(P(15, y + 3))
 
-    u = pg.place("U1", *P(59, y))                           # 12-24 V rail, then the 5 V converter
-    pg.wire(k, u["1"])
+    pg.wire(k, P(47, y))                                    # the 12-24 V rail
     pg.sup("VIN", P(31, y))
     pg.to_gnd("D", "VIN", P(34, y))
     pg.to_gnd("C", "VIN", P(41, y), value="100u 35V")
-    pg.to_gnd("C", "VIN", P(48, y), value="10u 50V")
-    pg.sup("PWR_FLAG", P(53, y))
-    pg.gnd(u["2"])
+    pg.sup("PWR_FLAG", P(47, y))
+    pg.text("Fuse (it resets itself), a diode against a supply connected the wrong way round, a surge diode.", P(12, y + 6))
+
+    y = 36                                                  # 5 V: the step-down regulator
+    pg.sup("VIN", P(14, y))
+    pg.to_gnd("C", "VIN", P(18, y), value="10u 50V")
+    pg.to_gnd("C", "VIN", P(24, y), value="10u 50V")
+    u = pg.place("U1", *P(38, y + 1))                       # IN and SW on the rail, EN and FB two steps below
+    pg.wire(P(14, y), u["3"])
+    r = pg.two("R", "VIN", "REG_EN", P(30, y + 2), "R", text="below")
+    pg.wire(P(30, y), P(30, y + 2))
+    pg.wire(r, u["2"])
+    pg.gnd(u["4"])
+    c = pg.two("C", "REG_BST", "REG_SW", P(44, y + 1), "R", text="below")
+    pg.wire(u["6"], P(44, y + 1))
+    pg.wire(c, P(47, y))
+    coil = pg.two("L", "REG_SW", "+5V", P(48, y), "R")
+    pg.wire(u["5"], P(48, y))
+    pg.label("REG_SW", P(42.5, y))
+    pg.wire(u["1"], P(43, y + 2), P(43, y + 4), P(53, y + 4), P(53, y))    # the output, back to the regulator
 
     d = pg.two("D", "+5V", "5V_ESP", P(82, y), "R")         # 5 V rail
-    pg.wire(u["3"], P(82, y))
-    pg.to_gnd("C", "+5V", P(66, y), group="Supply")
-    pg.sup("+5V", P(71, y))
+    pg.wire(coil, P(82, y))
+    pg.to_gnd("C", "+5V", P(56, y), group="Supply", value="22u 10V")
+    pg.to_gnd("C", "+5V", P(62, y), group="Supply", value="22u 10V")
+    pg.sup("+5V", P(68, y))
+    pg.sup("PWR_FLAG", P(71, y))
     lamp = pg.two("R", "+5V", "PWR_LED", P(75, y), "D")
     pg.to_gnd("D", "PWR_LED", lamp)
     pg.wire(d, P(87, y))
@@ -198,8 +216,11 @@ def page_supply(pg):
     pg.text("lit: 5 V is there", P(70, y + 9))
     pg.text("so that the DevKitC's USB socket", P(79, y + 2.5))
     pg.text("cannot feed the relays", P(79, y + 4))
+    pg.text("AP63205: 5 V at up to 2 A from 3.8 to 32 V in, switching at 1.1 MHz.", P(14, y + 8))
+    pg.text("On the board its parts sit against its pins: the 10 uF at pins 3 and 4, the coil at pin 5, the 100 nF over pins 6 and 5.",
+            P(14, y + 9.5))
 
-    y = 48                                                  # 3.3 V, and telling KiCad what is a supply
+    y = 52                                                  # 3.3 V, and telling KiCad what is a supply
     pg.sup("+3V3", P(22, y))
     pg.wire(P(22, y), P(22, y + 1), P(27, y + 1))
     pg.to_gnd("C", "+3V3", P(22, y + 1), group="Supply")
@@ -563,7 +584,7 @@ PAGES = [
      "ESP32-S3-DevKitC-1 (the version with octal memory) on two socket strips.\n"
      "Firmware environment esp32s3-devkitc, terminal layout \"six axes\" or \"four axes\".", page_controller),
     ("supply", "Supply", "supply.kicad_sch",
-     "12 to 24 V in; 5 V for the board from a switching converter.", page_supply),
+     "12 to 24 V in; 5 V for the board from a step-down switching regulator.", page_supply),
     ("drives", "Drives", "drives.kicad_sch",
      "Step and direction for the X, Y, Z and A drives, as 5 V push-pull outputs.", page_drives),
     ("bc", "Drives B, C", "drives-b-c.kicad_sch",

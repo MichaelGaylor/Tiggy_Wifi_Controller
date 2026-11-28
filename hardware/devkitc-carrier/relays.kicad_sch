@@ -921,8 +921,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "6a235b15-fd51-59cf-82b7-9d035b07c750")
-		(property "Reference" "R37" (at 79.2 40.71 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "61a9687e-c32e-5cd4-8f47-3a5c96f4e4a1")
+		(property "Reference" "R38" (at 79.2 40.71 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "1k" (at 79.2 43.21 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 76.2 41.91 0)
@@ -931,12 +931,12 @@
 		)
 		(property "Datasheet" "" (at 76.2 41.91 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 76.2 41.91 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "af6c3aca-6afb-5e26-af7a-2885b0ce7c4b"))
-		(pin "2" (uuid "f4b7ca36-051d-5909-8b70-7be16c490916"))
+		(pin "1" (uuid "211bd502-1f44-5ee8-8211-02bf50e21e79"))
+		(pin "2" (uuid "8072cd6d-a0d9-51ca-a11a-1a5daf7f4b97"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R37")
+					(reference "R38")
 					(unit 1)
 				)
 			)
@@ -1114,8 +1114,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "d176228f-bc03-5854-bd02-3deb4ce11205")
-		(property "Reference" "R36" (at 91.9 63.57 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "6a235b15-fd51-59cf-82b7-9d035b07c750")
+		(property "Reference" "R37" (at 91.9 63.57 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "10k" (at 91.9 66.07 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 88.9 64.77 0)
@@ -1124,12 +1124,12 @@
 		)
 		(property "Datasheet" "" (at 88.9 64.77 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 88.9 64.77 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "f4e5cf3e-4628-55b1-8bea-b4f6bc6e252f"))
-		(pin "2" (uuid "c25df676-6ac7-590b-afa1-839a3513d40f"))
+		(pin "1" (uuid "af6c3aca-6afb-5e26-af7a-2885b0ce7c4b"))
+		(pin "2" (uuid "f4b7ca36-051d-5909-8b70-7be16c490916"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R36")
+					(reference "R37")
 					(unit 1)
 				)
 			)
@@ -1271,8 +1271,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "a152d565-342d-547d-949e-67f66ab629d2")
-		(property "Reference" "R39" (at 79.2 83.89 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "f04cdeee-f91f-5d0e-9a5e-0d1a73f16595")
+		(property "Reference" "R40" (at 79.2 83.89 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "1k" (at 79.2 86.39 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 76.2 85.09 0)
@@ -1281,12 +1281,12 @@
 		)
 		(property "Datasheet" "" (at 76.2 85.09 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 76.2 85.09 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "54949df0-4264-5340-9aa7-2fa4e24ea26f"))
-		(pin "2" (uuid "0bde55d0-eccc-5030-98f9-fca548603646"))
+		(pin "1" (uuid "64f62d28-2773-50e7-a936-0592ce9aba4b"))
+		(pin "2" (uuid "fa3acd8d-c31e-5ada-86aa-952ff174a24f"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R39")
+					(reference "R40")
 					(unit 1)
 				)
 			)
@@ -1464,8 +1464,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "61a9687e-c32e-5cd4-8f47-3a5c96f4e4a1")
-		(property "Reference" "R38" (at 91.9 106.75 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "a152d565-342d-547d-949e-67f66ab629d2")
+		(property "Reference" "R39" (at 91.9 106.75 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "10k" (at 91.9 109.25 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 88.9 107.95 0)
@@ -1474,12 +1474,12 @@
 		)
 		(property "Datasheet" "" (at 88.9 107.95 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 88.9 107.95 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "211bd502-1f44-5ee8-8211-02bf50e21e79"))
-		(pin "2" (uuid "8072cd6d-a0d9-51ca-a11a-1a5daf7f4b97"))
+		(pin "1" (uuid "54949df0-4264-5340-9aa7-2fa4e24ea26f"))
+		(pin "2" (uuid "0bde55d0-eccc-5030-98f9-fca548603646"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R38")
+					(reference "R39")
 					(unit 1)
 				)
 			)
@@ -1621,8 +1621,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "3d6fccd1-aaf7-54f7-a637-506cbf9ae2e1")
-		(property "Reference" "R41" (at 79.2 127.07 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "badc9881-afa1-525f-823d-e17e7ff998fe")
+		(property "Reference" "R42" (at 79.2 127.07 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "1k" (at 79.2 129.57 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 76.2 128.27 0)
@@ -1631,12 +1631,12 @@
 		)
 		(property "Datasheet" "" (at 76.2 128.27 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 76.2 128.27 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "0210aa39-d2c6-5008-a2c2-af5a0cdf1087"))
-		(pin "2" (uuid "a8f8dd33-9386-5756-9d84-3ce321bef0c6"))
+		(pin "1" (uuid "d126f836-7d86-50b7-9f4d-635ec405626c"))
+		(pin "2" (uuid "6e06b318-50ec-51b9-975e-03e891dc1b91"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R41")
+					(reference "R42")
 					(unit 1)
 				)
 			)
@@ -1814,8 +1814,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "f04cdeee-f91f-5d0e-9a5e-0d1a73f16595")
-		(property "Reference" "R40" (at 91.9 149.93 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "3d6fccd1-aaf7-54f7-a637-506cbf9ae2e1")
+		(property "Reference" "R41" (at 91.9 149.93 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "10k" (at 91.9 152.43 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 88.9 151.13 0)
@@ -1824,12 +1824,12 @@
 		)
 		(property "Datasheet" "" (at 88.9 151.13 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 88.9 151.13 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "64f62d28-2773-50e7-a936-0592ce9aba4b"))
-		(pin "2" (uuid "fa3acd8d-c31e-5ada-86aa-952ff174a24f"))
+		(pin "1" (uuid "0210aa39-d2c6-5008-a2c2-af5a0cdf1087"))
+		(pin "2" (uuid "a8f8dd33-9386-5756-9d84-3ce321bef0c6"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "R40")
+					(reference "R41")
 					(unit 1)
 				)
 			)
@@ -1962,8 +1962,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "654cab8b-ef90-5511-a3d5-b026a601431c")
-		(property "Reference" "C16" (at 221.44 55.95 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "09af00f4-4fad-5231-af7f-e0d05409f1b1")
+		(property "Reference" "C19" (at 221.44 55.95 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "10u" (at 221.44 58.45 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
 			(at 218.44 57.15 0)
@@ -1972,12 +1972,12 @@
 		)
 		(property "Datasheet" "" (at 218.44 57.15 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 218.44 57.15 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "682c7fe8-b292-56d8-9ea4-98d81c5654dc"))
-		(pin "2" (uuid "7d2bea42-9959-5e94-8f0b-b2772bc65748"))
+		(pin "1" (uuid "9b44511b-486f-5e17-805a-6f790705a5ed"))
+		(pin "2" (uuid "9c8a582b-82a5-58d8-9461-442c7fa3961b"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "C16")
+					(reference "C19")
 					(unit 1)
 				)
 			)
@@ -2019,8 +2019,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "9ea043b2-1d76-5826-9ace-b15678319493")
-		(property "Reference" "C17" (at 236.68 55.95 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "8f1da590-6776-56c9-a2c3-44be467abe21")
+		(property "Reference" "C20" (at 236.68 55.95 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "100n" (at 236.68 58.45 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 233.68 57.15 0)
@@ -2029,12 +2029,12 @@
 		)
 		(property "Datasheet" "" (at 233.68 57.15 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 233.68 57.15 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "1d86bed2-4376-5a65-9d90-25daa0a42ee7"))
-		(pin "2" (uuid "b20eb955-0cc9-5596-ac75-7cbd764acd4e"))
+		(pin "1" (uuid "931d2b9b-cbf2-5f81-930b-04f97ec21318"))
+		(pin "2" (uuid "235bcb42-d1c0-5bfd-b1d7-bce9688612e5"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "C17")
+					(reference "C20")
 					(unit 1)
 				)
 			)

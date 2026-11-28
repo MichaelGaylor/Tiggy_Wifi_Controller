@@ -11,7 +11,7 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 | | |
 |---|---|
 | Controller | ESP32-S3-DevKitC-1 on two 22-pin sockets. A second row of holes takes the 25.4 mm wide boards sold under the same name. |
-| Supply | 12 to 24 V DC (28 V is the regulator's absolute maximum), fused (resettable) and protected against reverse connection. A Recom R-78E5.0-1.0 makes 5 V; the DevKitC is fed through a diode, so its USB port never supplies the relays and the two supplies cannot fight. |
+| Supply | 12 to 24 V DC (no more than 28 V: above that the surge diode begins to conduct), fused (resettable) and protected against reverse connection. A step-down regulator (Diodes AP63205: up to 32 V in, 2 A out) makes 5 V; the DevKitC is fed through a diode, so its USB port never supplies the relays and the two supplies cannot fight. |
 | Drives | Six plugs - X, Y, Z, A, B, C - each with STEP, DIR, EN and 0 V: 5 V push-pull outputs (74AHCT541 / 74AHCT125), a buffer of its own for every signal of every drive. B and C work with the jumpers set for six axes. |
 | Jumpers | Four, side by side in the middle of the board: the B and C drives, or the relays and the charge pump ([below](#six-axes-or-four)). |
 | Inputs | Seven opto-isolated inputs with an LED each: limit/home X, Y, Z, A, auxiliary input 1, E-stop, probe. A switch or an NPN sensor between the terminal and 0 V operates the input; the supply voltage is brought out for sensors. |
@@ -21,6 +21,8 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 | Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order), wired as firmware 1.2 has it: chip select on GPIO 47, the interrupt output not connected. |
 
 Plugs are Phoenix MC 1,5/..-G-3,81 (signals) and MSTBA 2,5/..-G-5,08 (supply, relays), or the many compatible "15EDG" parts.
+
+The regulator's coil (L1) is a shielded 6.8 µH part 5 x 5 mm in size, with a saturation current of 2.7 A or more: the data sheet's rule of 35 % above the load, taken for the regulator's full 2 A (the board itself draws about one). Changjiang's FNR5040S6R8MT and Sunlord's SWPA5040S6R8MT share the pads; distributors list them at 3.4 A and 2.9 A - check the figure for the one you buy. The capacitors round the regulator are X5R or X7R; the two at its input are rated 50 V. The values are those of the AP63205's data sheet, except that its table has 4.7 µH for the coil and allows 2.2 to 10 µH.
 
 ## Six axes or four
 
@@ -81,7 +83,7 @@ Everything is generated from [`gen/design.py`](gen/design.py), which holds the c
 python gen/build.py --tracklayer path/to/Tracklayer
 ```
 
-writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes about twenty minutes, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
+writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes about twenty minutes, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
 
 The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
 

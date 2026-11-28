@@ -188,6 +188,14 @@
         "pattern": "/*/RLY?_K"
       },
       {
+        "netclass": "Power",
+        "pattern": "REG_SW"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/*/REG_SW"
+      },
+      {
         "netclass": "Relay",
         "pattern": "RLY?_COM"
       },

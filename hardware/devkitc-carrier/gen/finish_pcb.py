@@ -155,6 +155,32 @@ def stitch(board):
     return added
 
 
+def ground_vias(board):
+    """The vias design.py asks for through both 0 V planes (beside the regulator).  Each has to lie
+    in the copper of the pour on both sides, off every pad; the build stops if one does not."""
+    z = next(z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "GND")
+    via_d, drill = next((via, hole) for name, width, gap, via, hole, patterns in design.NETCLASSES if "GND" in patterns)
+    fills = {layer: z.GetFilledPolysList(layer) for layer in LAYERS}
+    boxes = [p.GetBoundingBox() for fp in board.GetFootprints() for p in fp.Pads()]
+    r = MM(via_d / 2 + 0.15)
+    for x, y in design.GND_VIAS:
+        px, py = MM(OX + x), MM(OY + y)
+        in_pour = all(any(inside(fills[layer], i, px, py, r) for i in range(fills[layer].OutlineCount())) for layer in LAYERS)
+        on_pad = any(b.GetLeft() - r < px < b.GetRight() + r and b.GetTop() - r < py < b.GetBottom() + r for b in boxes)
+        if not in_pour or on_pad:
+            sys.exit("no room for the 0 V via at %.1f, %.1f (%s): move it in design.py" %
+                     (x, y, "on a pad" if on_pad else "not in the pour on both sides"))
+        v = pcbnew.PCB_VIA(board)
+        v.SetPosition(pcbnew.VECTOR2I(px, py))
+        v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+        v.SetDrill(MM(drill))
+        v.SetWidth(pcbnew.F_Cu, MM(via_d))
+        v.SetNetCode(z.GetNetCode())
+        board.Add(v)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    return len(design.GND_VIAS)
+
+
 def main(routed, unrouted, out):
     src, dst = pcbnew.LoadBoard(routed), pcbnew.LoadBoard(unrouted)
     was, now = pads(src), pads(dst)
@@ -196,10 +222,12 @@ def main(routed, unrouted, out):
             both.AddLayer(pcbnew.B_Cu)
             z.SetLayerSet(both)
     pcbnew.ZONE_FILLER(dst).Fill(dst.Zones())
+    more = ground_vias(dst)
     joined = stitch(dst)
     pcbnew.SaveBoard(out, dst, True)                    # True: leave the project file alone
     print("net classes: " + classes(dst))
-    print("%d track segments, %d vias%s; pours filled" % (segs, vias, ", %d nets renamed" % renamed if renamed else ""))
+    print("%d track segments, %d vias and %d more through the 0 V planes%s; pours filled" %
+          (segs, vias, more, ", %d nets renamed" % renamed if renamed else ""))
     if joined:
         print("pour cut by tracks, joined with a via: " + "; ".join(joined))
 

@@ -111,6 +111,17 @@ P("A1", "tiggy:ESP32-S3-DevKitC-1", "ESP32-S3-DevKitC-1", "tiggy:ESP32-S3-DevKit
 # ---------------------------------------------------------------------------
 # Supply: 12 to 24 V in, 5 V for the board, the DevKitC fed through a diode so
 # that its USB port never supplies the relays.
+#
+# The 5 V comes from a step-down regulator, an AP63205 (Diodes Inc.: 3.8 to
+# 32 V in, 35 V at most, 5 V out at up to 2 A, 1.1 MHz).  Its data sheet asks
+# for 10 uF at the input, 100 nF from BST to SW, two 22 uF at the output and a
+# coil of 2.2 to 10 uH (4.7 uH in its table; 6.8 uH here, for less ripple at
+# this board's load of an ampere at most) rated 35 % above the load: 2.7 A
+# covers the regulator's full 2 A.
+#
+# On the board the parts sit as the data sheet draws them: the input
+# capacitors against pins 3 (IN) and 4 (GND), the coil against pin 5 (SW),
+# the 100 nF over pins 6 and 5, the output capacitors at the coil's far end.
 # ---------------------------------------------------------------------------
 G = "Supply"
 P("J1", "Connector_Generic:Conn_01x02", "12-24V", MSTB2, {1: "VIN_IN", 2: "GND"}, G, (RX + 134.4, 80.9, 90))
@@ -119,10 +130,23 @@ P(ref("D"), "Diode:SS34", "SS34", "Diode_SMD:D_SMA", {2: "VIN_F", 1: "VIN"}, G, 
 P(ref("D"), "Device:D_TVS", "SMBJ28CA", "Diode_SMD:D_SMB", {1: "VIN", 2: "GND"}, G, (RX + 125.6, 72.0, 90))
 P(ref("C"), "Device:C_Polarized", "100u 35V", "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm", {1: "VIN", 2: "GND"}, G,
   (RX + 109.0, 89.3, 0))
-C("10u 50V", "VIN", "GND", G, (RX + 111.0, 83.2, 0), C1206)
-P("U1", "Converter_DCDC:R-78E5.0-1.0", "R-78E5.0-1.0", "Converter_DCDC:Converter_DCDC_RECOM_R-78E-0.5_THT",
-  {1: "VIN", 2: "GND", 3: "+5V"}, G, (RX + 113.0, 78.0, 0))
-C("22u 10V", "+5V", "GND", G, (RX + 119.6, 83.2, 0), C1206)
+REG_X, REG_Y = RX + 110.5, 78.0                        # the regulator; its parts are placed from it
+_first = len(PARTS)
+C("10u 50V", "VIN", "GND", G, (REG_X, REG_Y + 2.95, 0), C1206)      # across pins 3 and 4
+C("10u 50V", "VIN", "GND", G, (REG_X, REG_Y + 5.4, 0), C1206)
+P("U1", "Regulator_Switching:AP63205WU", "AP63205WU", "Package_TO_SOT_SMD:TSOT-23-6",
+  {3: "VIN", 2: "REG_EN", 4: "GND", 5: "REG_SW", 6: "REG_BST", 1: "+5V"}, G, (REG_X, REG_Y, 0))
+R("100k", "VIN", "REG_EN", G, (REG_X - 3.2, REG_Y + 0.825, 90))    # on whenever there is a supply
+C("100n", "REG_BST", "REG_SW", G, (REG_X + 2.4, REG_Y - 2.55, 0))
+P("L1", "Device:L", "6.8uH 2.7A", "Inductor_SMD:L_Sunlord_SWPA5040S", {1: "REG_SW", 2: "+5V"}, G,
+  (REG_X + 5.3, REG_Y + 1.1, 0))
+C("22u 10V", "+5V", "GND", G, (REG_X + 10.5, REG_Y - 0.1, 0), C1206)
+C("22u 10V", "+5V", "GND", G, (REG_X + 10.5, REG_Y + 2.3, 0), C1206)
+REGULATOR = [p["ref"] for p in PARTS[_first:]]          # too close together for their values to be written beside them
+# Vias through the two 0 V planes beside the regulator's capacitors, more than the one the router
+# gives a group of pads: the data sheet asks for them there, to take heat to the back of the board,
+# and they shorten the way back to pin 4.
+GND_VIAS = [(REG_X + 3.2, REG_Y + 4.4), (REG_X + 3.2, REG_Y + 6.0), (REG_X + 13.3, REG_Y + 1.1)]
 P(ref("D"), "Diode:SS34", "SS34", "Diode_SMD:D_SMA", {2: "+5V", 1: "5V_ESP"}, G, (58.0, 90.0, 0))
 R("1k", "+5V", "PWR_LED", G, (RX + 117.5, 69.6, 0))
 LED("green", "PWR_LED", "GND", G, (RX + 113.5, 69.6, 0))
@@ -292,12 +316,12 @@ for i, (x, y) in enumerate([(4.5, 4.5), (BOARD_W - 4.5, 4.5), (4.5, BOARD_H - 4.
     P("H%d" % (i + 1), "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {}, G, (x, y, 0))
 
 # Supply nets that need telling KiCad's rule check they are driven
-POWER_FLAGS = ["GND", "VIN", "+3V3"]
+POWER_FLAGS = ["GND", "VIN", "+5V", "+3V3"]
 
 # Net classes: (name, track width, clearance, via diameter, via drill, [net patterns])
 NETCLASSES = [
     ("Default", 0.25, 0.2, 0.6, 0.3, []),
-    ("Power", 0.5, 0.2, 0.8, 0.4, ["+5V", "+3V3", "VIN", "VIN_IN", "VIN_F", "5V_ESP", "GND", "RLY?_K"]),
+    ("Power", 0.5, 0.2, 0.8, 0.4, ["+5V", "+3V3", "VIN", "VIN_IN", "VIN_F", "5V_ESP", "GND", "RLY?_K", "REG_SW"]),
     ("Relay", 1.2, 1.0, 1.2, 0.6, ["RLY?_COM", "RLY?_NO", "RLY?_NC"]),
 ]
 
