@@ -84,7 +84,7 @@ GPIO_NET = {
     "IO5": "LIM_X", "IO6": "LIM_Y", "IO7": "LIM_Z", "IO15": "LIM_A",
     "IO14": "PROBE", "IO13": "ESTOP", "IO18": "AUX1",
     "IO16": "ENC_A", "IO17": "ENC_B", "IO21": "ENC_Z",
-    "IO45": "ETH_MOSI", "IO46": "ETH_MISO", "IO0": "ETH_SCLK", "IO47": "ETH_INT",
+    "IO45": "ETH_MOSI", "IO46": "ETH_MISO", "IO0": "ETH_SCLK", "IO47": "ETH_CS",
     # not used: TX, RX (the USB serial port), IO35-37 (memory), IO48 (LED), IO19/20 (USB)
 }
 # (pin of the ESP32, what it is with six axes, what it is with four)
@@ -233,7 +233,7 @@ for i in range(3):
     P("J%d" % (9 + i), "Connector_Generic:Conn_01x03", "Relay %d" % n, MSTB3,
       {1: "RLY%d_NO" % n, 2: "RLY%d_COM" % n, 3: "RLY%d_NC" % n}, G, (RX + 134.4, y + 5.08, 90))
     # a MOSFET, not a Darlington: the coil gets its full 5 V
-    P("Q%d" % (n + 1), "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: "OUT%d" % n, 2: "GND", 3: "RLY%d_K" % n}, G,
+    P("Q%d" % n, "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: "OUT%d" % n, 2: "GND", 3: "RLY%d_K" % n}, G,
       (RX + 103.4, y - 6.2, 0))
     # its gate is held low while the ESP32 is in reset, and when the jumpers are set for six axes
     R("10k", "OUT%d" % n, "GND", G, (RX + 99.8, y - 6.2, 180))
@@ -265,31 +265,26 @@ P("J12", "Connector_Generic:Conn_01x06", "Spindle", MC6,
   {1: "AO_T", 2: "GND", 3: "PWM_5V", 4: "CP_O", 5: "+5V", 6: "GND"}, G, (57.4, 8.6, 180))
 
 # ---------------------------------------------------------------------------
-# Ethernet: a socket for a USR-ES1 (W5500) module.  The firmware has no pin for
-# chip select: it expects the module always selected.  Here the module is only
-# selected a moment after the ESP32 leaves reset, so that its data output cannot
-# hold the ESP32's GPIO46 high while that is being read as a boot option.
+# Ethernet: a socket for a USR-ES1 (W5500) module.  Chip select comes from
+# GPIO47 (firmware 1.2; a W5500 needs it at the beginning and the end of every
+# transfer).  Its pull-up keeps the module off the bus while the ESP32 is in
+# reset, so that the module's data output cannot hold the ESP32's GPIO46 high
+# while that is being read as a boot option.  The module's interrupt output is
+# not connected: the firmware asks the chip instead.
 # ---------------------------------------------------------------------------
 G = "Ethernet"
 ETH_X, ETH_Y = 102.16, 85.1                             # module header J1 pin 1, module turned jack down
 P("A2", "tiggy:USR-ES1", "USR-ES1 (W5500)", "tiggy:USR-ES1_Socket", {
-    1: "GND", 2: "GND", 3: "ETH_MOSI", 4: "ETH_SCLK", 5: "ETH_CS", 6: "ETH_INT",
+    1: "GND", 2: "GND", 3: "ETH_MOSI", 4: "ETH_SCLK", 5: "ETH_CS",
     7: "GND", 8: "+3V3", 9: "+3V3", 11: "ETH_RST", 12: "ETH_MISO",
 }, G, (ETH_X, ETH_Y, 180))
 x, y = dk_pin("IO0")
 R("4k7", "+3V3", "ETH_SCLK", G, (x - 3.6, y, 0))        # GPIO0 must be high at reset
 x, y = dk_pin("IO47")
-R("10k", "+3V3", "ETH_INT", G, (x - 3.6, y, 0))
+R("10k", "+3V3", "ETH_CS", G, (x - 3.6, y, 0))         # not selected while the ESP32 is in reset
 x, y = dk_pin("IO46")
 R("10k", "ETH_MISO", "GND", G, (x + 3.6, y, 0))
-P("Q1", "Transistor_FET:2N7002", "2N7002", SOT23, {1: "CS_GATE", 2: "GND", 3: "ETH_CS"}, G, (57.0, 38.2, 0))
-R("47k", "EN", "CS_GATE", G, (50.4, 38.74, 0))    # with the 1 uF: selected 20 to 80 ms after reset ends
-P(ref("D"), "Diode:1N4148WS", "1N4148WS", "Diode_SMD:D_SOD-323", {2: "CS_GATE", 1: "EN"}, G, (51.6, 36.3, 180))
-C("1u", "CS_GATE", "GND", G, (57.0, 35.2, 0))
-R("10k", "+3V3", "ETH_CS", G, (61.6, 37.4, 90))
 R("1k", "EN", "ETH_RST", G, (56.6, 41.2, 0))
-P("JP1", "Jumper:SolderJumper_2_Open", "CS to 0V", "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm",
-  {1: "ETH_CS", 2: "GND"}, G, (92.0, 70.5, 180))
 C("100n", "+3V3", "GND", G, (85.6, 80.0, 90))
 
 G = "Mechanical"

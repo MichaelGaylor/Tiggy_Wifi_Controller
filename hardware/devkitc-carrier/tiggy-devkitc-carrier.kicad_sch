@@ -906,14 +906,14 @@
 		)
 	)
 	(no_connect (at 154.94 114.3) (uuid "3f791000-1f8d-5cbd-8328-c46fdf436942"))
-	(global_label "ETH_INT"
-		(shape input)
+	(global_label "ETH_CS"
+		(shape output)
 		(at 165.1 116.84 0)
 		(fields_autoplaced yes)
 		(effects (font (size 1.27 1.27)) (justify left))
-		(uuid "91e3552e-801f-5f0d-b414-f5eb62900ba8")
+		(uuid "7e84d59f-b82c-5f3a-82ad-b74be153beb7")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 177.19 116.84 0)
+			(at 176.12 116.84 0)
 			(effects (font (size 1 1)) (justify left))
 		)
 	)

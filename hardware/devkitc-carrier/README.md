@@ -6,8 +6,6 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 
 > **Status: not yet built.** The schematic passes KiCad's electrical rule check and the routed board its design rule check (no violations, nothing unconnected, board and schematic in agreement), but no board has been made or powered. Check it against your own parts before ordering - above all the Ethernet module's pin order (below) and the relays.
 
-> **The Ethernet socket of revision A does not suit firmware 1.2 and is to be redrawn.** It was drawn for the arrangement the firmware had before: the module's chip select switched to 0 V (Q1) and its interrupt output on GPIO 47. A W5500 with its chip select held low understands only the first transfer after power-on, so that arrangement never worked. Firmware 1.2 drives chip select from GPIO 47 and does not use the interrupt. The board will be changed to match once the new arrangement has been run on a bench; until then, do not order revision A if you want Ethernet.
-
 ## What is on it
 
 | | |
@@ -20,7 +18,7 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 | Spindle sensor | Its own six-way plug: 5 V, 0 V, A, B, Z. Encoder with or without index, or a single sensor on Z. 5 V pull-ups (open-collector sensors connect directly), Schmitt triggers, good for the 250 000 lines a second the firmware reads. Without a sensor the three are auxiliary inputs 2 to 4. With six axes, A and B are the limit/home inputs of the B and C axes. |
 | Outputs | Three relays (Omron G5LE-1, 5 V coil) on auxiliary outputs 1 to 3, each switched by a MOSFET so the coil gets its full 5 V; changeover contacts on three-way plugs, an LED each. With the jumpers set for four axes. |
 | Spindle speed | The spindle PWM as 0 to 10 V for a frequency converter (needs 12 V or more at the supply terminal), and as a 5 V PWM signal. The charge pump output (four axes) is on the same plug. |
-| Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order). **Not usable as drawn - see the note below.** |
+| Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order), wired as firmware 1.2 has it: chip select on GPIO 47, the interrupt output not connected. |
 
 Plugs are Phoenix MC 1,5/..-G-3,81 (signals) and MSTBA 2,5/..-G-5,08 (supply, relays), or the many compatible "15EDG" parts.
 
@@ -56,14 +54,14 @@ With six axes there is no charge pump, no relay and no encoder - the firmware ha
 | GPIO 40 / 11 | B step / direction, or relays 3 and 1 | | GPIO 16, 17 | Encoder A, B (or auxiliary inputs 3, 4), or limit/home B, C |
 | GPIO 39 / 12 | C step / direction, or charge pump and relay 2 | | GPIO 21 | Index / single sensor (or auxiliary input 2) |
 | GPIO 8 | Drive enable | | GPIO 9 | Spindle PWM |
-| GPIO 45, 46, 0, 47 | Ethernet MOSI, MISO, clock, interrupt | | | |
+| GPIO 45, 46, 0, 47 | Ethernet MOSI, MISO, clock, chip select | | | |
 
 These are the firmware's own maps (`firmware/main/pin_config.h`, `pin_layout.c`) for its two terminal layouts, so no pin numbers have to be entered: only the layout is chosen.
 
 ## Four things done on purpose
 
 - **Every drive's enable has a buffer of its own.** The firmware has one enable pin for all the drives, but a drive's enable input takes some 10 mA, and six of them are more than one logic output is rated for.
-- **The Ethernet module is selected only after the ESP32 has left reset** (Q1, some 20 to 80 ms after the reset line goes high - long after the boot options are read, long before the firmware first talks to the module). The firmware has no pin for the module's chip select and expects it tied to 0 V. Tied there directly, the module drives its data output onto GPIO 46 all the time, and GPIO 46 is one of the pins the ESP32 reads as a boot option: left high it can stop the board entering download mode through the UART port. Solder jumper JP1 ties chip select to 0 V directly if you prefer the plain arrangement. The module's reset follows the ESP32's.
+- **The Ethernet module is off the bus while the ESP32 is in reset.** Its chip select comes from GPIO 47 and has a pull-up, so the module is not selected until the firmware selects it. A selected module drives its data output onto GPIO 46, and GPIO 46 is one of the pins the ESP32 reads as a boot option: held high there it can stop the board entering download mode through the UART port. The module's reset follows the ESP32's; its interrupt output is not connected (the firmware asks the chip instead).
 - **GPIO 0 has a pull-up** (4.7 k). It is the Ethernet clock, and the DevKitC has no pull-up of its own on it - only the one inside the chip - while it must be high at reset.
 - **The outputs to the drives are held low while the ESP32 is in reset** (10 k on every buffer input), so no stray steps at power-on.
 

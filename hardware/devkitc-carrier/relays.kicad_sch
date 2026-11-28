@@ -1045,8 +1045,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "8489d82d-55cf-5fae-aa65-5ee0adac53a7")
-		(property "Reference" "Q2" (at 119.3 59.66 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "156641bd-5191-5f5c-926d-28184626811f")
+		(property "Reference" "Q1" (at 119.3 59.66 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "AO3400A" (at 119.3 62.26 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
 			(at 114.3 60.96 0)
@@ -1055,13 +1055,13 @@
 		)
 		(property "Datasheet" "" (at 114.3 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 114.3 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "2eb27d30-dfd4-5de7-a70a-55e2b81b5bc4"))
-		(pin "2" (uuid "f3c4bf4f-65d2-5de9-9b8e-2cba228240ed"))
-		(pin "3" (uuid "7b22ef2d-83c4-50e0-bbf3-b0f7e08f0e9f"))
+		(pin "1" (uuid "1f78fcee-2820-5ba5-946b-dbf0a8a4c862"))
+		(pin "2" (uuid "fe4eef37-7d29-5da2-ad7e-9ed7124ab532"))
+		(pin "3" (uuid "1f8730bc-b7e0-5936-afb0-c9775eadd7ef"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "Q2")
+					(reference "Q1")
 					(unit 1)
 				)
 			)
@@ -1395,8 +1395,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "d03c47bc-92b8-5ca5-8d91-4152f90876e0")
-		(property "Reference" "Q3" (at 119.3 102.84 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "8489d82d-55cf-5fae-aa65-5ee0adac53a7")
+		(property "Reference" "Q2" (at 119.3 102.84 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "AO3400A" (at 119.3 105.44 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
 			(at 114.3 104.14 0)
@@ -1405,13 +1405,13 @@
 		)
 		(property "Datasheet" "" (at 114.3 104.14 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 114.3 104.14 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "3993ff38-0366-53dd-ad73-56a199ab2aae"))
-		(pin "2" (uuid "3ec4384f-2dca-5901-8021-47e477c7ecf1"))
-		(pin "3" (uuid "82b5b3a1-e060-570f-aad4-c10f2db3b5e8"))
+		(pin "1" (uuid "2eb27d30-dfd4-5de7-a70a-55e2b81b5bc4"))
+		(pin "2" (uuid "f3c4bf4f-65d2-5de9-9b8e-2cba228240ed"))
+		(pin "3" (uuid "7b22ef2d-83c4-50e0-bbf3-b0f7e08f0e9f"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "Q3")
+					(reference "Q2")
 					(unit 1)
 				)
 			)
@@ -1745,8 +1745,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "23f00656-50d0-5e7c-9443-377929c01e1f")
-		(property "Reference" "Q4" (at 119.3 146.02 0) (effects (font (size 1.27 1.27)) (justify left)))
+		(uuid "d03c47bc-92b8-5ca5-8d91-4152f90876e0")
+		(property "Reference" "Q3" (at 119.3 146.02 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Value" "AO3400A" (at 119.3 148.62 0) (effects (font (size 1.27 1.27)) (justify left)))
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
 			(at 114.3 147.32 0)
@@ -1755,13 +1755,13 @@
 		)
 		(property "Datasheet" "" (at 114.3 147.32 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 114.3 147.32 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(pin "1" (uuid "c76daa63-9274-5490-8771-3f4f5751ddd1"))
-		(pin "2" (uuid "29f6707d-1a28-5c37-8225-cfc7bc996407"))
-		(pin "3" (uuid "5c224d30-b3ca-59b6-b49f-52e2d489a3e8"))
+		(pin "1" (uuid "3993ff38-0366-53dd-ad73-56a199ab2aae"))
+		(pin "2" (uuid "3ec4384f-2dca-5901-8021-47e477c7ecf1"))
+		(pin "3" (uuid "82b5b3a1-e060-570f-aad4-c10f2db3b5e8"))
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/321dd13f-c382-5229-a291-63ea17bb2c15"
-					(reference "Q4")
+					(reference "Q3")
 					(unit 1)
 				)
 			)

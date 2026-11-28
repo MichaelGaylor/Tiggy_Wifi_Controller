@@ -28,7 +28,7 @@ ROOT = uid("root")
 
 def from_controller(net):
     """What the ESP32 drives (the rest it reads): the arrow of a label shows which way a signal goes."""
-    return net.startswith(("STEP_", "DIR_", "OUT", "IO")) or net in ("ENABLE", "SPINDLE", "CPUMP", "ETH_MOSI", "ETH_SCLK", "EN")
+    return net.startswith(("STEP_", "DIR_", "OUT", "IO")) or net in ("ENABLE", "SPINDLE", "CPUMP", "ETH_MOSI", "ETH_SCLK", "ETH_CS", "EN")
 
 
 def P(x, y):
@@ -425,7 +425,7 @@ def page_relays(pg):
         pg.sup("+5V", P(39, t))
         pg.wire(P(30, t + 6), k["5"])
         pg.label(coil, P(40, t + 6))
-        q = pg.place("Q%d" % (n + 1), *P(45, t + 9))
+        q = pg.place("Q%d" % n, *P(45, t + 9))
         pg.wire(k["5"], q["3"])
         pg.gnd(q["2"])
         pg.wire(P(20, t + 9), q["1"])
@@ -532,29 +532,13 @@ def page_ethernet(pg):
     pg.wire(m["4"], P(56, 33), P(56, 27), P(42, 27))
     pg.signal("ETH_SCLK", P(42, 27), "L")
     pg.from_sup("R", "+3V3", "ETH_SCLK", P(50, 27))         # GPIO0 must be high when the ESP32 starts
-    pg.wire(m["6"], P(57, 35), P(57, 41), P(44, 41))
-    pg.signal("ETH_INT", P(44, 41), "L")
-    pg.from_sup("R", "+3V3", "ETH_INT", P(47, 41))
+    pg.wire(m["5"], P(55, 34), P(55, 41), P(42, 41))        # chip select, from GPIO47
+    pg.signal("ETH_CS", P(42, 41), "L")
+    pg.from_sup("R", "+3V3", "ETH_CS", P(48, 41))           # not selected while the ESP32 is in reset
+    pg.nc(m["6"])                                           # the interrupt output: the firmware asks the chip instead
 
-    q = pg.place("Q1", *P(35, 38))                          # chip select: low a moment after reset ends
-    pg.wire(m["5"], P(36, 34), q["3"])
-    pg.gnd(q["2"])
-    pg.label("ETH_CS", P(37, 34))
-    pg.from_sup("R", "+3V3", "ETH_CS", P(46, 34))
-    pg.wire(P(53, 34), P(53, 35))
-    jp = pg.put("JP1", 1, P(53, 35), "D", text="left")
-    pg.gnd(jp["2"])
-    pg.signal("EN", P(12, 38), "L")
-    r = pg.two("R", "EN", "CS_GATE", P(20, 38), "R", text="below")
-    pg.wire(P(12, 38), P(20, 38))
-    pg.wire(r, q["1"])
-    d = pg.two("D", "EN", "CS_GATE", P(20, 35), "R")
-    pg.wire(P(18, 38), P(18, 35), P(20, 35))
-    pg.wire(d, P(26, 35), P(26, 38))
-    pg.to_gnd("C", "CS_GATE", P(29, 38))
-    pg.label("CS_GATE", P(29.5, 38))
-
-    pg.wire(P(16, 38), P(16, 14), P(82, 14), P(82, 22))     # reset, to the module as well
+    pg.signal("EN", P(42, 14), "L")                         # the module's reset follows the ESP32's
+    pg.wire(P(42, 14), P(82, 14), P(82, 22))
     r = pg.two("R", "EN", "ETH_RST", P(82, 22), "D")
     pg.wire(r, P(82, 34), m["11"])
     pg.gnd(m["7"], "R")
@@ -568,10 +552,9 @@ def page_ethernet(pg):
     pg.signal("ETH_MISO", P(78, 42), "R")
     pg.to_gnd("R", "ETH_MISO", P(73, 42))                   # GPIO46 must be low when the ESP32 starts
 
-    pg.text("The firmware has no pin for chip select: it expects the module always selected.  Here Q1 selects it", P(12, 52))
-    pg.text("20 to 80 ms after the ESP32 leaves reset (47 k and 1 u), so that the module's data output cannot hold", P(12, 53.5))
-    pg.text("GPIO46 high while the ESP32 reads it as a start-up option.  D lets the capacitor empty at once on a reset.", P(12, 55))
-    pg.text("JP1, bridged with solder, selects the module all the time (for a module that then stays off the bus).", P(12, 56.5))
+    pg.text("Chip select comes from GPIO47 (firmware 1.2).  Its pull-up keeps the module off the bus while the ESP32", P(12, 52))
+    pg.text("is in reset, so that the module's data output cannot hold GPIO46 high while the ESP32 reads it as a", P(12, 53.5))
+    pg.text("start-up option.  The module's interrupt output is not connected: the firmware asks the chip instead.", P(12, 55))
 
 
 # (key, title, file, note, drawn by)
