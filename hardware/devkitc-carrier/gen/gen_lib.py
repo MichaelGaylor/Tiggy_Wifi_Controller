@@ -8,7 +8,10 @@ the same name.
 Those of the USR-ES1 (W5500) module are from USR IOT's data sheet: board 23 x 25 mm, two rows of six
 pins 20.32 mm apart, pin 1 of each 6.4 mm from the edge the socket overhangs by 3.5 mm.  Seen from
 above with the socket away from you: left row J1 = GND GND MOSI SCLK SCS INT, right row J2 =
-GND 3.3V 3.3V NC RST MISO, pin 1 of each at the socket end (the WIZ820io arrangement).
+GND 3.3V 3.3V NC RST MISO, pin 1 of each at the socket end (the WIZ820io arrangement).  The "W5500
+Lite" sold under other names is the same board: its seller's drawing has the same rows, 20.32 mm
+apart, on the same sides, and puts the last pin 5.80 mm from the far edge (pin 1 then 6.5 mm from
+the socket's edge, against 6.4 here: the drawn outline only, no hole).
 """
 import os
 
