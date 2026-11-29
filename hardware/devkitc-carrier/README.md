@@ -71,7 +71,7 @@ A ribbon header's own pin numbers go across its two rows, 1 facing 2, where a D 
 | 16 | Relay 1's signal | | |
 | 17 | Charge pump | | |
 
-- **The outputs** are 5 V push-pull, as a PC's port, from buffers of their own (no drive plug shares one), each through 100 ohm. They carry the same signals as the plugs: a drive on the X plug and a box on the ribbon both move.
+- **The outputs** are 5 V push-pull, as a PC's port, each through 100 ohm of its own. Most are the board's own outputs: step and direction come from the buffer that feeds the X, Y, Z and A plugs, enable from a spare gate of the enable buffer, and the charge pump from the output that feeds its terminal. Relay 1's signal and the spindle's PWM have gates of their own - the PWM so that whatever is on pin 1 cannot draw current from the output the 0-10 V signal is made from. An axis is meant to be driven from its plug or through the ribbon, one or the other.
 - **The inputs** have 4.7 k to 5 V each, as a PC's port has, so a switch to 0 V, an open-collector output or a 5 V logic output works them. Each goes through a Schmitt trigger and a transistor to the ESP32 pin of the board's own input of the same name; the screw terminals for those inputs stay in use, and either one operates the input. These five are not opto-isolated - a parallel port never was.
 - **Which way up a signal is** - a switch that opens or closes, an enable that is high or low - is set in the control software, signal by signal (in Mach3: Ports and Pins, the *Active Low* column).
 - **Charge pump (17) and relay 1's signal (16)** are there with the jumpers and the firmware set for **four axes**; with six those two pins stay low. A is an axis of its own: for a gantry with two motors on Y, make A a slave of Y in the control software.
@@ -117,6 +117,15 @@ python gen/build.py --tracklayer path/to/Tracklayer
 ```
 
 writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes a little over an hour, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
+
+The router can leave a net unconnected; the build then names it and ends at the design rule check. [`gen/reroute.py`](gen/reroute.py) puts that right without the hour: it takes the tracks of the nets it is given off the routed board and routes them again, the ones named first before the others, with the rest of the board left as it was. The board here was finished that way. Routed from nothing (Tracklayer as it stood in November 2026), it came out with C_DIR unconnected at U6, the pin fenced in by its neighbours' tracks, and
+
+```
+python gen/reroute.py --tracklayer path/to/Tracklayer --first C_DIR DIR_C --then C_EN B_DIR A_STEP C_STEP
+python gen/build.py --keep-routing
+```
+
+routed those six again in under two minutes.
 
 The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet, the parallel port and its inputs - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
 

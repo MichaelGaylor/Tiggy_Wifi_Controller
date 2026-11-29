@@ -10,6 +10,9 @@ autorouting (Tracklayer, https://github.com/MichaelGaylor/Tracklayer) -> copper 
 that the tracks have cut off joined to the rest with a via -> assembly drawing (a page of
 references, a page of values) -> design rule check with the schematic compared against the board.  Reports land in build/; a fault found by a check ends the build.
 
+Where the router has left a net unconnected, reroute.py routes it and its neighbours again
+without redoing the rest.
+
 Needs KiCad 10 (kicad-cli and the Python that comes with it) and, for routing, Tracklayer with
 numpy.  Hand edits to the .kicad_sch / .kicad_pcb are overwritten: change design.py.
 """
@@ -23,6 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import design  # noqa: E402
+
+ROUTE_ARGS = "--engine grid --pitch 0.1 --no-fanout --layer-cost B.Cu=1.5"
 
 
 def find_kicad():
@@ -53,7 +58,7 @@ def main():
     ap.add_argument("--keep-routing", action="store_true",
                     help="use the routing of the last build again (refused if a pad has moved or the connections have changed)")
     ap.add_argument("--tracklayer", default=os.environ.get("TRACKLAYER", ""), help="Tracklayer's source directory, if it is not installed")
-    ap.add_argument("--route-args", default="--engine grid --pitch 0.1 --no-fanout --layer-cost B.Cu=1.5",
+    ap.add_argument("--route-args", default=ROUTE_ARGS,
                     help="options for Tracklayer (default: %(default)s - its grid engine routes this board in a little over an hour)")
     args = ap.parse_args()
     cli, kipy = find_kicad()
@@ -139,6 +144,8 @@ def route(args, unrouted, routed, build):
     with open(os.path.join(build, "route.log"), "w", encoding="utf-8") as f:
         f.write(out)
     print("    ", "\n     ".join(out.strip().splitlines()[-4:]))
+    if "\nunrouted:" in out:
+        print("     (gen/reroute.py routes a few nets again and leaves the rest of the board as it is)")
 
 
 if __name__ == "__main__":

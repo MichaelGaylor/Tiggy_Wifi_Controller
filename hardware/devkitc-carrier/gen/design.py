@@ -180,12 +180,13 @@ for name in ("IO4", "IO8", "IO3", "IO9", "IO10"):
     x, y = dk_pin(name)
     R("10k", GPIO_NET[name], "GND", G, (x + 3.6, y, 0))
 
-# Enable: a buffer for each drive, so that none has more than one drive's input to supply
+# Enable: a buffer for each drive, so that none has more than one drive's input to supply, and
+# one for the parallel port
 G = "Enable"
 P("U7", "74xx:74AHCT541", "74AHCT541", SOIC20W, {
     1: "GND", 19: "GND", 20: "+5V", 10: "GND",
-    2: "ENABLE", 3: "ENABLE", 4: "ENABLE", 5: "ENABLE", 6: "ENABLE", 7: "ENABLE", 8: "GND", 9: "GND",
-    18: "X_EN", 17: "Y_EN", 16: "Z_EN", 15: "A_EN", 14: "B_EN", 13: "C_EN",
+    2: "ENABLE", 3: "ENABLE", 4: "ENABLE", 5: "ENABLE", 6: "ENABLE", 7: "ENABLE", 8: "ENABLE", 9: "GND",
+    18: "X_EN", 17: "Y_EN", 16: "Z_EN", 15: "A_EN", 14: "B_EN", 13: "C_EN", 12: "EN_5V",
 }, G, (112.0, 20.4, 90))
 C("100n", "+5V", "GND", G, (103.9, 18.0, 90))
 
@@ -271,10 +272,12 @@ C("10u", "+5V", "GND", G, (RX + 97.6, 30.0, 0), C1206)
 C("100n", "+5V", "GND", G, (RX + 99.0, 49.6, 0))
 
 G = "Spindle speed"
-# 5 V buffers for the spindle's PWM and for the charge pump; the other two gates are not used
+# 5 V buffers for the spindle's PWM and for the charge pump; the other two gates are the parallel
+# port's: relay 1's signal, and the PWM again (PWM_5V is what the 0-10 V output is made from, so
+# nothing that might draw current from it is hung on it)
 P("U3", "74xx:74AHCT125", "74AHCT125", SOIC14, {
     4: "GND", 5: "SPINDLE", 6: "PWM_5V", 10: "GND", 9: "CPUMP", 8: "CP_O",
-    1: "+5V", 2: "GND", 13: "+5V", 12: "GND", 14: "+5V", 7: "GND",
+    1: "GND", 2: "SPINDLE", 3: "PWM_PORT", 13: "GND", 12: "OUT1", 11: "OUT1_5V", 14: "+5V", 7: "GND",
 }, G, (79.0, 20.4, 90))
 C("100n", "+5V", "GND", G, (72.8, 19.0, 90))
 R("10k", "CPUMP", "GND", G, (86.4, 22.4, 90))              # low while the jumpers are set for six axes
@@ -329,16 +332,22 @@ C("100n", "+3V3", "GND", G, (ETH_X - 16.56, 80.0, 90))
 #   14  drive enable            16  relay 1's signal        17  charge pump
 #   18-25  0 V
 #
-# Outputs: buffers of their own (5 V push-pull, as a PC's port), 100 ohm in
-# series.  Inputs: 4k7 to 5 V on each, as a PC's port has, then a Schmitt
+# Outputs: 5 V push-pull, as a PC's port, each through 100 ohm of its own.
+# They are the outputs the board has already - the buffer of the drive plugs
+# for step and direction, the charge pump's - and gates that were spare: one
+# of the enable buffer, two of U3 for the PWM and relay 1's signal.  (A second
+# set of buffers
+# for the port would share the ESP32's pins and the 5 V supply with the first,
+# so it would not keep a fault on the ribbon away from the plugs.)
+# Inputs: 4k7 to 5 V on each, as a PC's port has, then a Schmitt
 # trigger and a transistor that pulls the ESP32's pin low - the same pin as
 # the opto-isolated input of the same name, which stays as it is.  They cannot
 # simply join the terminals of those inputs: a terminal stands at the 12-24 V
 # supply, and that would go into the 5 V logic of the box.
 # ---------------------------------------------------------------------------
 G = "Parallel port"
-LPT_OUT = [(1, "SPINDLE"), (2, "STEP_X"), (3, "DIR_X"), (4, "STEP_Y"), (5, "DIR_Y"), (6, "STEP_Z"), (7, "DIR_Z"),
-           (8, "STEP_A"), (9, "DIR_A"), (14, "ENABLE"), (16, "OUT1"), (17, "CPUMP")]     # (D pin, what drives it)
+LPT_OUT = [(1, "PWM_PORT"), (2, "X_STEP"), (3, "X_DIR"), (4, "Y_STEP"), (5, "Y_DIR"), (6, "Z_STEP"), (7, "Z_DIR"),
+           (8, "A_STEP"), (9, "A_DIR"), (14, "EN_5V"), (16, "OUT1_5V"), (17, "CP_O")]    # (D pin, the 5 V output that drives it)
 LPT_IN = [(10, "ESTOP"), (11, "PROBE"), (12, "LIM_X"), (13, "LIM_Y"), (15, "LIM_Z")]     # (D pin, the input it works)
 LPT_NAMES = {1: "spindle speed (PWM)", 2: "X step", 3: "X direction", 4: "Y step", 5: "Y direction", 6: "Z step",
              7: "Z direction", 8: "A step", 9: "A direction", 10: "emergency stop", 11: "probe", 12: "home X",
@@ -356,26 +365,14 @@ pins.update({header_pin(d): "GND" for d in range(18, 26)})
 P("J15", "Connector_Generic:Conn_02x13_Odd_Even", "Parallel port", "Connector_IDC:IDC-Header_2x13_P2.54mm_Vertical",
   pins, G, (LPT_X, LPT_Y, 90))
 drives = dict(LPT_OUT)
-# step and direction: one buffer each, its outputs in the order of the header's pins
-pins = {1: "GND", 19: "GND", 20: "+5V", 10: "GND"}
-for k, d in enumerate(range(9, 1, -1)):
-    pins[2 + k], pins[18 - k] = drives[d], "DB%d_B" % d
-P("U9", "74xx:74AHCT541", "74AHCT541", SOIC20W, pins, G, (LPT_X + 10.6, LPT_Y - 15.6, 270))
-C("100n", "+5V", "GND", G, (LPT_X + 18.3, LPT_Y - 13.6, 90))
-for n, first in ((1, 2), (2, 6)):                       # four resistors in a package, between the buffer and the header
+for n, first in ((1, 2), (2, 6)):                       # step and direction: four resistors in a package, beside the header
     pins = {}
     for k in range(1, 5):
-        pins[k], pins[9 - k] = "DB%d" % (first + k - 1), "DB%d_B" % (first + k - 1)
+        pins[k], pins[9 - k] = "DB%d" % (first + k - 1), drives[first + k - 1]
     P("RN%d" % n, "Device:R_Pack04", "100R x4", "Resistor_SMD:R_Array_Convex_4x0603", pins, G,
       (LPT_X + 6.8 + 5.1 * (n - 1), LPT_Y - 7.9, 90))
-# the other four outputs
-P("U10", "74xx:74AHCT125", "74AHCT125", SOIC14, {
-    10: "GND", 9: drives[1], 8: "DB1_B", 13: "GND", 12: drives[14], 11: "DB14_B",
-    1: "GND", 2: drives[16], 3: "DB16_B", 4: "GND", 5: drives[17], 6: "DB17_B", 14: "+5V", 7: "GND",
-}, G, (LPT_X - 1.0, LPT_Y - 14.2, 270))
-C("100n", "+5V", "GND", G, (LPT_X + 1.3, LPT_Y - 20.0, 0))
-for i, d in enumerate((1, 14, 16, 17)):
-    R("100R", "DB%d" % d, "DB%d_B" % d, G, (LPT_X - 3.5 + 2.0 * i, LPT_Y - 7.9, 90))
+for i, d in enumerate((1, 14, 16, 17)):                 # the other four outputs
+    R("100R", "DB%d" % d, drives[d], G, (LPT_X - 3.5 + 2.0 * i, LPT_Y - 7.9, 90))
 
 G = "Parallel port inputs"
 LPT_RX, LPT_RY = LPT_X + 27.5, 52.0                     # the first receiver's pull-up; the others below it
@@ -393,7 +390,7 @@ for i, d in enumerate((13, 12, 11, 10, 15)):            # (the header's pins fro
     C("10n", "DB%d_F" % d, "GND", G, (LPT_RX - 5.0, y, 90))
     P(ref("D"), "Diode:BAT54S", "BAT54S", SOT23, {1: "GND", 2: "+5V", 3: "DB%d_F" % d}, G, (LPT_RX - 7.9, y, 0))
     P("Q%d" % (4 + i), "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: "DB%d_G" % d, 2: "GND", 3: works[d]}, G,
-      (LPT_RX - 25.2, y - 0.8, 180))                    # to the left of U9 and higher, to leave the way to its inputs open
+      (LPT_RX - 25.2, y - 0.8, 180))
 LEGENDS.append(([p["ref"] for p in PARTS if p["group"].startswith("Parallel port") and p["ref"].rstrip("0123456789") in "CDQR"],
                 (LPT_X + 0.6, LPT_RY - 1.8)))
 
