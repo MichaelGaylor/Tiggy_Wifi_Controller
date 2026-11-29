@@ -1306,6 +1306,7 @@
 		)
 		(property "Datasheet" "" (at 49.53 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 49.53 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C70119" (at 49.53 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "70511c91-06d7-5eb7-82b4-268e2d419c84"))
 		(pin "2" (uuid "6fc8ebde-2a0c-57bc-977d-9b25659fac92"))
 		(instances
@@ -1342,6 +1343,7 @@
 		)
 		(property "Datasheet" "" (at 67.31 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 67.31 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C8678" (at 67.31 50.8 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "de7c2d5f-15fc-5f30-8626-7cdce90c7fd4"))
 		(pin "2" (uuid "3546b5e0-9906-5a21-9e58-1382d9cd5088"))
 		(instances
@@ -1430,6 +1432,7 @@
 		)
 		(property "Datasheet" "" (at 86.36 54.61 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 86.36 54.61 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C115825" (at 86.36 54.61 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "84266970-5646-5b5d-992c-5aedde3c3ed4"))
 		(pin "2" (uuid "db27b9c8-3747-519b-9542-2127f4ebd015"))
 		(instances
@@ -1602,6 +1605,7 @@
 		)
 		(property "Datasheet" "" (at 45.72 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 45.72 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C13585" (at 45.72 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "a4a23f7e-d17c-5280-b7e9-1cff89935949"))
 		(pin "2" (uuid "754d2248-94e7-5bca-a524-dd5662031bc0"))
 		(instances
@@ -1659,6 +1663,7 @@
 		)
 		(property "Datasheet" "" (at 60.96 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 60.96 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C13585" (at 60.96 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "89cbd34a-0360-5620-947e-50e8c74f6665"))
 		(pin "2" (uuid "a1a1e02f-bec6-51eb-9499-ad673375f880"))
 		(instances
@@ -1716,6 +1721,7 @@
 		)
 		(property "Datasheet" "" (at 96.52 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 96.52 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C2071056" (at 96.52 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "29b157b4-5b33-5a72-bd86-48b1501f5518"))
 		(pin "2" (uuid "907412ee-c484-5f0b-9ca7-1a759276e9da"))
 		(pin "3" (uuid "9c55e945-a772-581e-8408-6a7e9f72e181"))
@@ -1751,6 +1757,7 @@
 		)
 		(property "Datasheet" "" (at 80.01 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 80.01 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C25803" (at 80.01 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "6c7acda6-6552-55f5-ae13-e4abbe182404"))
 		(pin "2" (uuid "782c004f-2afd-56e4-b012-16d57eb5d71c"))
 		(instances
@@ -1808,6 +1815,7 @@
 		)
 		(property "Datasheet" "" (at 115.57 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 115.57 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C14663" (at 115.57 93.98 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "6fdd7406-e8b6-5603-8ae5-16c82de9bf14"))
 		(pin "2" (uuid "11e90ce5-b285-5d61-bdb7-365cbcd801cf"))
 		(instances
@@ -1839,6 +1847,7 @@
 		)
 		(property "Datasheet" "" (at 125.73 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 125.73 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C36411" (at 125.73 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "8b5c9700-67ab-53af-bac2-200b1504b657"))
 		(pin "2" (uuid "020a23ad-a737-5560-b9d2-01a6a19ddc96"))
 		(instances
@@ -1875,6 +1884,7 @@
 		)
 		(property "Datasheet" "" (at 212.09 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 212.09 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C8678" (at 212.09 91.44 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "af34b2aa-9f97-5416-b92a-d7271ae5fb7f"))
 		(pin "2" (uuid "d34898a4-9863-597f-8bff-00e2fa0cb9b2"))
 		(instances
@@ -1906,6 +1916,7 @@
 		)
 		(property "Datasheet" "" (at 142.24 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 142.24 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C12891" (at 142.24 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "1413eb22-7ae4-5efe-a3bd-42e68e934a30"))
 		(pin "2" (uuid "b1bfbdcb-e5d5-52f2-9858-ffd41d42cdbc"))
 		(instances
@@ -1963,6 +1974,7 @@
 		)
 		(property "Datasheet" "" (at 157.48 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 157.48 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C12891" (at 157.48 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "2a98053a-1d4d-529a-b70c-f44ac64b0ba5"))
 		(pin "2" (uuid "e904c174-0c89-582d-86b3-cd2854d0067c"))
 		(instances
@@ -2072,6 +2084,7 @@
 		)
 		(property "Datasheet" "" (at 190.5 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 190.5 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C21190" (at 190.5 95.25 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "5cced8b6-1e3e-56e0-a13b-efbcc8e42bc2"))
 		(pin "2" (uuid "f8133f69-8937-5259-87f8-742a8cba8d94"))
 		(instances
@@ -2103,6 +2116,7 @@
 		)
 		(property "Datasheet" "" (at 190.5 102.87 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 190.5 102.87 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C2297" (at 190.5 102.87 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "c7eec1c5-a657-5f8c-9883-173762fdce0d"))
 		(pin "2" (uuid "a45443a8-a35d-581e-8a80-c3b39c3b241d"))
 		(instances
@@ -2227,6 +2241,7 @@
 		)
 		(property "Datasheet" "" (at 55.88 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Description" "" (at 55.88 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "LCSC" "C13585" (at 55.88 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "90e85645-a429-562c-9b89-f666f939bfd0"))
 		(pin "2" (uuid "06ffa21c-3803-54e6-b9b7-ef36c24b7f6f"))
 		(instances

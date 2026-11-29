@@ -398,6 +398,53 @@ G = "Mechanical"
 for i, (x, y) in enumerate([(4.5, 4.5), (BOARD_W - 4.5, 4.5), (4.5, BOARD_H - 4.5), (BOARD_W - 4.5, BOARD_H - 4.5)]):
     P("H%d" % (i + 1), "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {}, G, (x, y, 0))
 
+# ---------------------------------------------------------------------------
+# JLCPCB's part number ("LCSC") for every surface-mounted part, for having the
+# boards assembled there.  A part of its basic library wherever it has one (no
+# loading fee); where it has none, the extended part with plenty in stock.
+# Every one was in stock on 2026-11-29: gen/jlc_stock.py asks again.  The
+# through-hole parts have none: sockets, plugs, relays, jumpers and the big
+# capacitor are fitted by hand.
+# ---------------------------------------------------------------------------
+LCSC = {                                                # (value, footprint): number
+    ("100R", R0603): "C22775",
+    ("1k", R0603): "C21190",
+    ("2k2", R0603): "C4190",
+    ("4k7", R0603): "C23162",
+    ("10k", R0603): "C25804",
+    ("100k", R0603): "C25803",
+    ("4k7", R0805): "C17673",
+    ("4k7", R1206): "C17936",
+    ("100R x4", "Resistor_SMD:R_Array_Convex_4x0603"): "C25506",       # extended: 4D03WGJ0101T5E
+    ("10n", C0603): "C57112",
+    ("100n", C0603): "C14663",                          # 50 V X7R, so the same part for "100n 50V"
+    ("100n 50V", C0603): "C14663",
+    ("4u7", C0603): "C19666",                           # 16 V
+    ("10u", C1206): "C13585",                           # 50 V, the same part as "10u 50V"
+    ("10u 50V", C1206): "C13585",
+    ("22u 10V", C1206): "C12891",                       # 25 V
+    ("SS34", "Diode_SMD:D_SMA"): "C8678",
+    ("1N4148WS", "Diode_SMD:D_SOD-323"): "C2128",
+    ("BAT54S", SOT23): "C19726",                        # extended: BAT54SLT1G
+    ("SMBJ28CA", "Diode_SMD:D_SMB"): "C115825",         # extended
+    ("green", LED0805): "C2297",
+    ("yellow", LED0805): "C2296",
+    ("red", LED0805): "C84256",
+    ("1.1A 33V", "Fuse:Fuse_1812_4532Metric"): "C70119",                # extended: mSMD110-33V
+    ("6.8uH 2.7A", "Inductor_SMD:L_Sunlord_SWPA5040S"): "C36411",       # extended: SWPA5040S6R8MT
+    ("LTV-817S", "Package_DIP:SMDIP-4_W9.53mm"): "C109227",             # LTV-817S-TA1-C
+    ("AO3400A", SOT23): "C20917",
+    ("AP63205WU", "Package_TO_SOT_SMD:TSOT-23-6"): "C2071056",          # extended: AP63205WU-7
+    ("74AHCT541", SOIC20W): "C2682058",                 # extended: SN74AHCT541DWR
+    ("74AHCT125", SOIC14): "C155176",                   # extended: SN74AHCT125DR
+    ("74LVC14", SOIC14): "C133541",                     # extended: SN74LVC14ADR
+    ("LM358", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"): "C7950",          # LM358DR2G
+}
+for _p in PARTS:                                        # a field of the symbol and of the footprint, and a column of the parts list
+    if (_p["value"], _p["fp"]) in LCSC:
+        _p["fields"]["LCSC"] = LCSC[(_p["value"], _p["fp"])]
+assert set(LCSC) <= {(_p["value"], _p["fp"]) for _p in PARTS}, sorted(set(LCSC) - {(_p["value"], _p["fp"]) for _p in PARTS})
+
 # Supply nets that need telling KiCad's rule check they are driven
 POWER_FLAGS = ["GND", "VIN", "+5V", "+3V3"]
 

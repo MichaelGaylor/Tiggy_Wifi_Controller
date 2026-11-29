@@ -108,6 +108,20 @@ These are the firmware's own maps (`firmware/main/pin_config.h`, `pin_layout.c`)
 - The parallel port's inputs and outputs are 5 V logic referred to the board's 0 V, with no isolation: the control box and this board share their 0 V through the ribbon.
 - With USB alone the ESP32 runs, but the drive outputs, relays and inputs need the 12-24 V supply.
 
+## Having it assembled by JLCPCB
+
+Every surface-mounted part carries JLCPCB's part number in a field named `LCSC`, on its symbol in the schematic and on its footprint on the board, and the parts list ([`tiggy-devkitc-carrier-bom.csv`](tiggy-devkitc-carrier-bom.csv)) has it as a column. The numbers are kept in one table, `LCSC` in [`gen/design.py`](gen/design.py), and the build stops if a surface-mounted part has none.
+
+There are 30 part numbers for the 146 surface-mounted parts. JLCPCB's basic library is used wherever it has the part, which is 21 of them. The other nine it has only as extended parts, with a loading fee each: the regulator (AP63205WU-7), the three kinds of logic IC (74AHCT541, 74AHCT125, 74LVC14), the BAT54S, the surge diode, the fuse, the coil and the 4 x 100 ohm resistor array. Every one was in stock on 29 November 2026.
+
+```
+python gen/jlc_stock.py --boards 10
+```
+
+asks JLCPCB again: what it has of each, whether it is still a basic part, and it ends with an error if one is short for that many boards.
+
+The through-hole parts have no number and are meant to be fitted by hand: the two module sockets, the plugs, the relays, the jumpers, the ribbon header and the 100 uF capacitor.
+
 ## How the project is made
 
 Everything is generated from [`gen/design.py`](gen/design.py), which holds the circuit (every part, every net) and where each part sits:
@@ -116,7 +130,7 @@ Everything is generated from [`gen/design.py`](gen/design.py), which holds the c
 python gen/build.py --tracklayer path/to/Tracklayer
 ```
 
-writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes a little over an hour, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
+writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes a little over an hour, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently. `--tracks-from-board` does the same with the tracks of the board as it stands in the project: use it after moving tracks by hand in KiCad (the 12-24 V input tracks here were tidied that way), or where there is no `build/`.
 
 The router can leave a net unconnected; the build then names it and ends at the design rule check. [`gen/reroute.py`](gen/reroute.py) puts that right without the hour: it takes the tracks of the nets it is given off the routed board and routes them again, the ones named first before the others, with the rest of the board left as it was. The board here was finished that way. Routed from nothing (Tracklayer as it stood in November 2026), it came out with C_DIR unconnected at U6, the pin fenced in by its neighbours' tracks, and
 
@@ -127,7 +141,7 @@ python gen/build.py --keep-routing
 
 routed those six again in under two minutes.
 
-The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet, the parallel port and its inputs - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
+The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet, the parallel port and its inputs - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build - all but tracks, which `--tracks-from-board` carries over: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
 
 The assembly drawing ([`tiggy-devkitc-carrier-assembly.pdf`](tiggy-devkitc-carrier-assembly.pdf)) is two pages off the board: the part outlines and the silkscreen with every reference, then the same with every value. [`gen/annotate.py`](gen/annotate.py) writes each one inside its part's outline where that is big enough and beside it where it is not, clear of the other parts, the other labels, the holes and the silkscreen. Where parts stand too close together for that (round the regulator, and the parallel port's inputs), their values are in a list on the second page. The references are on layer `Eco1.User` of the board and the values on `Eco2.User`. The parts list is [`tiggy-devkitc-carrier-bom.csv`](tiggy-devkitc-carrier-bom.csv).
 

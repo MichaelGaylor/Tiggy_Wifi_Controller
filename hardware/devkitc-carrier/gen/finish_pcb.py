@@ -1,6 +1,10 @@
 """Puts a routing onto the freshly generated board, fills the copper pours and saves it.
 
     python.exe finish_pcb.py routed.kicad_pcb unrouted.kicad_pcb out.kicad_pcb     (KiCad's own Python)
+    python.exe finish_pcb.py --tracks board.kicad_pcb unrouted.kicad_pcb routed.kicad_pcb
+
+The second form makes a routing of the tracks and vias of a finished board, for carrying on from
+a board whose tracks have been moved by hand in KiCad.
 
 The tracks and vias are taken from the routed board, everything else from the unrouted one, so a
 change that moves no pad and joins nothing differently (silkscreen, values, text, the schematic
@@ -163,8 +167,13 @@ def ground_vias(board):
     fills = {layer: z.GetFilledPolysList(layer) for layer in LAYERS}
     boxes = [p.GetBoundingBox() for fp in board.GetFootprints() for p in fp.Pads()]
     r = MM(via_d / 2 + 0.15)
+    there = {(t.GetPosition().x, t.GetPosition().y) for t in board.GetTracks()
+             if t.Type() == pcbnew.PCB_VIA_T and t.GetNetCode() == z.GetNetCode()}
+    added = 0
     for x, y in design.GND_VIAS:
         px, py = MM(OX + x), MM(OY + y)
+        if (px, py) in there:                           # the routing came from a finished board: it has it already
+            continue
         in_pour = all(any(inside(fills[layer], i, px, py, r) for i in range(fills[layer].OutlineCount())) for layer in LAYERS)
         on_pad = any(b.GetLeft() - r < px < b.GetRight() + r and b.GetTop() - r < py < b.GetBottom() + r for b in boxes)
         if not in_pour or on_pad:
@@ -177,12 +186,14 @@ def ground_vias(board):
         v.SetWidth(pcbnew.F_Cu, MM(via_d))
         v.SetNetCode(z.GetNetCode())
         board.Add(v)
+        added += 1
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
-    return len(design.GND_VIAS)
+    return added
 
 
-def main(routed, unrouted, out):
-    src, dst = pcbnew.LoadBoard(routed), pcbnew.LoadBoard(unrouted)
+def copy_tracks(src, dst):
+    """The tracks and vias of one board put on another that has the same pads joined the same way.
+    Returns how many segments and vias, and how many nets have changed their names."""
     was, now = pads(src), pads(dst)
     if set(was) != set(now):
         sys.exit("pads have moved since the board was routed (%s ...): route it again" % (sorted(set(was) ^ set(now))[:2],))
@@ -215,6 +226,20 @@ def main(routed, unrouted, out):
             s.SetNet(net)
             dst.Add(s)
             segs += 1
+    return segs, vias, renamed
+
+
+def tracks(board, unrouted, out):
+    """A routing made of the tracks and vias of a finished board."""
+    dst = pcbnew.LoadBoard(unrouted)
+    segs, vias, renamed = copy_tracks(pcbnew.LoadBoard(board), dst)
+    pcbnew.SaveBoard(out, dst, True)
+    print("%d track segments and %d vias taken from the board as it stands" % (segs, vias))
+
+
+def main(routed, unrouted, out):
+    dst = pcbnew.LoadBoard(unrouted)
+    segs, vias, renamed = copy_tracks(pcbnew.LoadBoard(routed), dst)
     for z in dst.Zones():                               # the 0 V plane was on the back only for routing
         if not z.GetIsRuleArea():
             both = pcbnew.LSET()
@@ -233,4 +258,7 @@ def main(routed, unrouted, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if sys.argv[1] == "--tracks":
+        tracks(*sys.argv[2:5])
+    else:
+        main(*sys.argv[1:4])

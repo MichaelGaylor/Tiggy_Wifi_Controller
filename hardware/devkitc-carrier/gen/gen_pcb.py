@@ -128,6 +128,14 @@ def main(netlist, out):
         fp.SetFPID(pcbnew.LIB_ID(lib, name))
         fp.SetReference(ref)
         fp.SetValue(comp["value"])
+        for field, text_ in part["fields"].items():     # JLCPCB's part number
+            fp.SetField(field, text_)
+            fp.GetField(field).SetVisible(False)
+        smd = bool(fp.GetAttributes() & pcbnew.FP_SMD)
+        if smd != ("LCSC" in part["fields"]):           # every part JLCPCB is to place, and no other
+            sys.exit("%s (%s, %s) is %s: %s in design.py" % (
+                ref, part["value"], part["fp"], "surface-mounted and has no JLCPCB part number" if smd else "not surface-mounted",
+                "give it one in LCSC" if smd else "take it out of LCSC"))
         fp.SetPath(pcbnew.KIID_PATH(comp["path"]))
         x, y, rot = part["pcb"]
         fp.SetPosition(pt(x, y))
@@ -242,9 +250,10 @@ def main(netlist, out):
 
     # the assembly drawing: a page of references and a page of values
     w, h = design.BOARD_W, design.BOARD_H
-    text(board, "Assembly, page 1 of 2: the reference of each part (its value is on page 2)", 0, h + 3.0, size=1.2, h=left,
+    # (one below the other, so that they can both be read with both layers shown in KiCad)
+    text(board, "Assembly, page 1 of 2: the reference of each part (its value is on page 2)", 0, h + 2.2, size=1.2, h=left,
          layer=annotate.REFS)
-    text(board, "Assembly, page 2 of 2: the value of each part (its reference is on page 1)", 0, h + 3.0, size=1.2, h=left,
+    text(board, "Assembly, page 2 of 2: the value of each part (its reference is on page 1)", 0, h + 5.0, size=1.2, h=left,
          layer=annotate.VALUES)
     cramped = annotate.place(board, (OX, OY, OX + w, OY + h), listed=packed, fixed=[r for r in comps if r.startswith("A")])
     if cramped:
