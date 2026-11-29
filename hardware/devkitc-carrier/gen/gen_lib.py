@@ -71,7 +71,7 @@ def devkit_footprint():
 
 def usr_es1_footprint():
     it = [_text("reference", "REF**", 10.16, 16.6, "F.SilkS"),
-          _text("value", "USR-ES1", 10.16, 6.35, "F.Fab")]
+          _text("value", "USR-ES1", 10.16, 9.1, "F.Fab")]       # (clear of the capacitor under the module)
     for n in range(6):
         it.append(_pad(n + 1, 0, 2.54 * n, n == 0))
         it.append(_pad(n + 7, 20.32, 2.54 * n))

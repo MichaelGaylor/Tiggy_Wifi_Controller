@@ -49,6 +49,7 @@ def _connector(off, unit):
 CAPTIONS = {
     "Connector_Generic:Conn_01x02": _connector, "Connector_Generic:Conn_01x03": _connector,
     "Connector_Generic:Conn_01x04": _connector, "Connector_Generic:Conn_01x06": _connector,
+    "Connector_Generic:Conn_02x13_Odd_Even": _connector,
     "74xx:74AHCT541": (-7.62, -19.3, 1.7, -19.3, "left"),
     "74xx:74AHCT125": _gate, "74xx:74HC14": _gate,
     "Amplifier_Operational:LM358": (1.0, -5.7, 1.0, 5.7, "left"),
@@ -578,6 +579,129 @@ def page_ethernet(pg):
     pg.text("start-up option.  The module's interrupt output is not connected: the firmware asks the chip instead.", P(12, 55))
 
 
+def page_lpt(pg):
+    """The ribbon header, and what the controller sends out through it."""
+    j = pg.place("J15", *P(64, 34), mirror="x")             # odd pins at x = 62, even at x = 67; pins 1, 2 at y = 40
+    at = {d: j[str(design.header_pin(d))] for d in range(1, 26)}
+    u = pg.place("U9", *P(40, 37))                          # inputs at x = 35, outputs at x = 45, y = 32 to 39
+    nets = BY_REF["U9"]["pins"]
+    packs = {"RN2": pg.place("RN2", *P(49, 33), rot=90, text=(-5.08, -6.0, 0.6, -6.0, "left")),
+             "RN1": pg.place("RN1", *P(49, 37), rot=90, text=(-5.08, 8.8, 0.6, 8.8, "left"))}
+    for i in range(8):                                      # step and direction, in the order of the header's pins
+        row, d = 32 + i, 9 - i
+        pg.wire(P(24, row), u[str(2 + i)])
+        pg.signal(nets[str(2 + i)], P(24, row), "L")
+        rn, k = ("RN2", d - 5) if d > 5 else ("RN1", d - 1)
+        pg.wire(u[str(18 - i)], packs[rn][str(9 - k)])
+        pg.wire(packs[rn][str(k)], at[d])
+    pg.sup("+5V", P(40, 27))
+    pg.wire(P(40, 27), u["20"])
+    pg.wire(u["1"], P(34, 41), P(34, 46), P(40, 46))        # both output enables: always on
+    pg.wire(u["19"], P(34, 42))
+    pg.wire(u["10"], P(40, 46))
+    pg.gnd(P(40, 46))
+
+    def gate(unit, y, d):
+        """One of the other four outputs: buffer, then resistor; returns where its wire to the header starts."""
+        g = pg.place("U10", *P(40, y), unit=unit)
+        a, oe, out = sorted(g, key=lambda n: g[n][0])       # input, output enable, output
+        pg.wire(P(24, y), g[a])
+        pg.signal(BY_REF["U10"]["pins"][a], P(24, y), "L")
+        pg.gnd(g[oe])
+        r = pg.two("R", "DB%d_B" % d, "DB%d" % d, P(46, y), "R")
+        pg.wire(g[out], P(46, y))
+        return r
+
+    pg.wire(gate(1, 13, 16), P(70, 13), P(70, 38), at[16])  # over the top of the header, to its even pins
+    pg.wire(gate(2, 20, 17), P(69, 20), P(69, 37), at[17])
+    pg.wire(gate(3, 52, 1), P(58, 52), P(58, 40), at[1])
+    pg.wire(gate(4, 59, 14), P(68, 59), P(68, 40), at[14])  # and round below it
+
+    for d in (10, 11, 12, 13):                              # the inputs: to the next page
+        pg.wire(at[d], (60 * U, at[d][1]))
+        pg.glabel("DB%d" % d, (60 * U, at[d][1]), 180, "output")
+    pg.wire(at[15], P(69, 39))
+    pg.glabel("DB15", P(69, 39), 0, "output")
+    for d in range(18, 26):                                 # 0 V
+        pg.wire(at[d], (68 * U, at[d][1]))
+    pg.wire(P(68, 36), P(68, 27))
+    pg.gnd(P(68, 27), "U")
+    pg.nc(j["26"])
+
+    w = pg.place("U10", *P(90, 22), unit=5)                 # the rest of U10, and a capacitor beside each of the two ICs
+    pg.sup("+5V", P(90, 15))
+    pg.wire(P(90, 15), w["14"])
+    pg.wire(P(90, 16), P(105, 16), P(105, 20.5))
+    pg.wire(P(99, 16), P(99, 20.5))
+    c1 = pg.two("C", "+5V", "GND", P(99, 20.5), "D", group="Parallel port")
+    c2 = pg.two("C", "+5V", "GND", P(105, 20.5), "D", group="Parallel port")
+    pg.wire(c2, P(105, 28), P(90, 28))
+    pg.wire(c1, P(99, 28))
+    pg.wire(w["7"], P(90, 28))
+    pg.gnd(P(90, 28))
+    pg.text("one beside each IC", P(96, 30))
+
+    pg.text("The 25-way D connector at the other end of the ribbon:", P(78, 36), bold=True)
+    pin = ["1", "2, 3", "4, 5", "6, 7", "8, 9", "10", "11", "12, 13", "14", "15", "16", "17", "18 to 25"]
+    what = ["spindle speed (PWM)", "X step, direction", "Y step, direction", "Z step, direction", "A step, direction",
+            "emergency stop (in)", "probe (in)", "home X, home Y (in)", "drive enable", "home Z (in)",
+            "relay 1's signal", "charge pump", "0 V"]
+    for i, (a, b) in enumerate(zip(pin, what)):
+        pg.text(a, P(86, 37.6 + 1.4 * i), justify="right bottom")
+        pg.text(b, P(87, 37.6 + 1.4 * i))
+    pg.text("The header is in the order of a PC's own: its pin 1 is pin 1 of the D connector, 2 is 14, 3 is 2, 4 is 15", P(14, 64.5))
+    pg.text("and so on.  A PC's printer-port lead (26-way ribbon to a 25-way D socket) fits, and the control box's cable goes into that.",
+            P(14, 66))
+    pg.text("Charge pump and relay 1's signal: with four axes (jumpers, page \"Drives B, C\").  The inputs: next page.", P(14, 67.5))
+
+
+def page_lpt_inputs(pg):
+    """The parallel port's five inputs: each works the ESP32 pin of the board's own input of the same name."""
+    works = dict(design.LPT_IN)
+    unit_of = {"1": 1, "3": 2, "5": 3, "9": 4, "11": 5, "13": 6}       # a gate's input pin -> the symbol's unit
+    pins = BY_REF["U8"]["pins"]
+    for i, d in enumerate((10, 11, 12, 13, 15)):
+        y = 16 + 11 * i
+        t, f, net = "DB%d" % d, "DB%d_F" % d, works[d]
+        pg.glabel(t, P(14, y), 180, "input")
+        pg.from_sup("R", "+5V", t, P(20, y), text="left")   # as a PC's port has: a switch to 0 V is enough
+        r = pg.two("R", f, t, P(27, y), "L")
+        pg.wire(P(14, y), r)
+        dd = pg.place(with_pin("Diode:BAT54S", 3, f), *P(31, y + 3), rot=180)
+        pg.wire(P(31, y), dd["3"])                          # clamp to 0 V and 5 V
+        pg.sup("+5V", pg.wire(dd["2"], P(27, y + 3)))
+        pg.gnd(pg.wire(dd["1"], P(35, y + 3)))
+        pg.to_gnd("C", f, P(38, y))
+        g = pg.place("U8", *P(44, y), unit=unit_of[[n for n in unit_of if pins.get(n) == f][0]])
+        a, out = sorted(g, key=lambda n: g[n][0])
+        pg.wire(P(27, y), g[a])
+        q = pg.place(with_pin("Transistor_FET:AO3400A", 1, "DB%d_G" % d), *P(53, y))
+        pg.wire(g[out], q["1"])
+        pg.gnd(q["2"])
+        pg.wire(q["3"], P(54, y - 3), P(60, y - 3))
+        pg.signal(net, P(60, y - 3), "R")
+        pg.text("D connector pin %d: %s" % (d, design.LPT_NAMES[d]), P(70, y - 2.6))
+        pg.text("(its pull-up: page \"Inputs\")", P(70, y - 1.2))
+
+    w = pg.place("U8", *P(100, 22), unit=7)                 # the rest of U8
+    pg.sup("+3V3", P(100, 15))
+    pg.wire(P(100, 15), w["14"])
+    pg.wire(P(100, 16), P(107, 16), P(107, 20.5))
+    c = pg.two("C", "+3V3", "GND", P(107, 20.5), "D", group="Parallel port inputs")
+    pg.wire(c, P(107, 28), P(100, 28))
+    pg.wire(w["7"], P(100, 28))
+    pg.gnd(P(100, 28))
+    spare = pg.place("U8", *P(100, 38), unit=2)
+    a, out = sorted(spare, key=lambda n: spare[n][0])
+    pg.wire(spare[a], P(96, 38), P(96, 39))
+    pg.gnd(P(96, 39))
+    pg.nc(spare[out])
+    pg.text("one gate not used", P(96, 43))
+    pg.text("A switch to 0 V, an open-collector output or a 5 V logic output works an input, as on a PC's port.  Each joins the", P(14, 67))
+    pg.text("ESP32 pin of the board's own input of the same name, which stays in use; these five are not opto-isolated.", P(14, 68.5))
+    pg.text("The firmware can turn the sense of each over (active low or high).", P(14, 70))
+
+
 # (key, title, file, note, drawn by)
 PAGES = [
     ("controller", "Controller", None,
@@ -602,6 +726,12 @@ PAGES = [
      "The spindle's speed as PWM and as 0 to 10 V for a frequency converter, and the charge pump signal.", page_spindle),
     ("ethernet", "Ethernet", "ethernet.kicad_sch",
      "Socket for a USR-ES1 (W5500) module.", page_ethernet),
+    ("lpt", "Parallel port", "parallel-port.kicad_sch",
+     "A 26-way ribbon header in the order of a PC's printer port, for a control box that was made for one.\n"
+     "This page: the header, and what the controller sends out through it.", page_lpt),
+    ("lptin", "Parallel port inputs", "parallel-port-inputs.kicad_sch",
+     "The five inputs of the parallel port: 5 V receivers that work the ESP32's inputs beside the opto-isolated ones.",
+     page_lpt_inputs),
 ]
 
 
@@ -631,7 +761,7 @@ def build():
     root = pages[0]
     root.text("The other pages", P(86, 14.5), size=1.8, bold=True)
     for number, (key, title, file, note, fn) in enumerate(PAGES[1:], 2):
-        x, y = P(86, 17 + 5.5 * (number - 2))
+        x, y = P(86, 17 + 4.4 * (number - 2))
         sheets.append(["sheet", ["at", x, y], ["size", 14 * U, 2.5 * U], ["exclude_from_sim", "no"], ["in_bom", "yes"],
                        ["on_board", "yes"], ["dnp", "no"], ["fields_autoplaced", "yes"],
                        ["stroke", ["width", 0.1524], ["type", "solid"]], ["fill", ["color", 0, 0, 0, "0.0000"]],

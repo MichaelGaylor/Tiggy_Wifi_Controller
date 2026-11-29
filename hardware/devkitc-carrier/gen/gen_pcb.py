@@ -12,6 +12,7 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import annotate  # noqa: E402
 import design  # noqa: E402
 from sexp import find, first, parse  # noqa: E402
 
@@ -51,6 +52,27 @@ def read_netlist(path):
     return comps, pin_net
 
 
+def number(ref):
+    """A reference as (letters, number), for sorting."""
+    letters = ref.rstrip("0123456789")
+    return letters, int(ref[len(letters):] or 0)
+
+
+def ranges(refs):
+    """"R56-R65" for a run of three or more references in sequence, commas between the rest."""
+    out, run = [], []
+    for ref in list(refs) + [None]:
+        if run and ref and number(ref)[0] == number(run[-1])[0] and number(ref)[1] == number(run[-1])[1] + 1:
+            run.append(ref)
+            continue
+        if len(run) > 2:
+            out.append("%s-%s" % (run[0], run[-1]))
+        else:
+            out += run
+        run = [ref]
+    return ", ".join(out)
+
+
 def text(board, s, x, y, size=0.8, rot=0, h=None, layer=pcbnew.F_SilkS):
     t = pcbnew.PCB_TEXT(board)
     t.SetText(s)
@@ -82,6 +104,7 @@ def zone(board, corners, layers):
 def main(netlist, out):
     comps, pin_net = read_netlist(netlist)
     by_ref = {p["ref"]: p for p in design.PARTS}
+    packed = {ref for refs, at in design.LEGENDS for ref in refs}
     assert set(comps) == set(by_ref), sorted(set(comps) ^ set(by_ref))
 
     board = pcbnew.BOARD()
@@ -115,14 +138,17 @@ def main(netlist, out):
                 pad.SetNet(nets[net])
         small = ref[0] in "RCDL" or ref.startswith("OK") or ref.startswith("Q") or ref.startswith("U")
         tiny = ref[0] in "RCDQL" or "SOT-23-6" in part["fp"]   # no room on the board for its reference
+        fp.Value().SetLayer(annotate.VALUES)            # (annotate.place() says where both are written)
         r = fp.Reference()
         r.SetTextSize(pcbnew.VECTOR2I(mm(0.7 if small else 1.0), mm(0.7 if small else 1.0)))
         r.SetTextThickness(mm(0.1 if small else 0.15))
         if ref.startswith("H"):
             r.SetVisible(False)
-        if ref.startswith("A") or tiny or "PinHeader" in part["fp"]:
-            r.SetLayer(pcbnew.F_Fab)                    # sockets, jumpers: the silkscreen says what they are; small
+        if ref.startswith("A") or tiny or "PinHeader" in part["fp"] or "IDC" in part["fp"]:
+            r.SetLayer(annotate.REFS)                   # sockets, jumpers: the silkscreen says what they are; small
                                                         # parts: on the assembly drawing, not across their pads
+        if ref.startswith("A"):
+            fp.Value().SetLayer(pcbnew.F_Fab)           # what the module is: on both pages of the drawing
         if ref in design.TERMINALS:                     # a connector's reference goes inside its outline
             wide = "MSTB" in part["fp"]
             dx, dy = turn(-2.3 if wide else (-0.5 if len(design.TERMINALS[ref]) > 4 else -1.7 + 0.4 * (len(ref) - 2)),
@@ -131,14 +157,13 @@ def main(netlist, out):
             r.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
             r.SetTextThickness(mm(0.12))
             r.SetTextAngleDegrees(0 if rot == 180 else 90)
-        if ref in design.REGULATOR:                     # packed together: the reference inside each outline is
-            r.SetVisible(False)                         # all there is room for; the values are listed beside them
-            fp.Value().SetVisible(False)
-        if "CP_Radial" in part["fp"]:                   # beside the can, clear of the capacitors above it
-            r.SetPosition(pt(x - 3.7, y))
-        if ref[0] == "U" and not tiny:                  # the ICs: where the part will sit
-            r.SetPosition(pt(x, y))
+        if ref[0] == "K":                               # the relays: inside the outline, over the middle
+            c = fp.GetBoundingBox(False).GetCenter()
+            r.SetPosition(pcbnew.VECTOR2I(c.x, c.y - mm(4.2)))
             r.SetTextAngleDegrees(0)
+        if ref[0] == "U" and not tiny:                  # the ICs: where the part will sit, along it
+            r.SetPosition(pt(x, y))
+            r.SetTextAngleDegrees(90 if rot % 180 == 0 else 0)
         board.Add(fp)
 
     # outline
@@ -176,13 +201,13 @@ def main(netlist, out):
     k.SetDoNotAllowFootprints(False)
 
     left, right = pcbnew.GR_TEXT_H_ALIGN_LEFT, pcbnew.GR_TEXT_H_ALIGN_RIGHT
-    # the regulator's parts: what each is, in a list on the assembly drawing
-    values = {}
-    for ref in design.REGULATOR:
-        values.setdefault(by_ref[ref]["value"], []).append(ref)
-    for i, (value, refs) in enumerate(sorted(values.items(), key=lambda kv: kv[1])):
-        text(board, "%s  %s" % (", ".join(refs), value), design.REG_X - 5.5, design.REG_Y - 2.4 + 1.3 * i, size=0.8, h=right,
-             layer=pcbnew.F_Fab)
+    # parts too close together for their values to be written beside them: a list on the drawing's second page
+    for refs, (lx, ly) in design.LEGENDS:
+        values = {}
+        for ref in sorted(refs, key=number):
+            values.setdefault(by_ref[ref]["value"], []).append(ref)
+        for i, (value, same) in enumerate(sorted(values.items(), key=lambda kv: number(kv[1][0]))):
+            text(board, "%s  %s" % (ranges(same), value), lx, ly + 1.3 * i, size=0.8, h=right, layer=annotate.VALUES)
 
     # what each terminal is: beside it, clear of the connector's body
     for ref, names in design.TERMINALS.items():
@@ -213,6 +238,18 @@ def main(netlist, out):
     text(board, "Tiggy DevKitC carrier", 74.4, 60.0, size=1.4, h=left)
     text(board, "rev %s" % design.REV, 74.4, 62.6, size=1.1, h=left)
     text(board, "relay contacts: 30 V max", 74.4, 65.0, size=0.9, h=left)
+    text(board, "PARALLEL PORT", design.LPT_X + 28.6, design.LPT_Y - 7.2, size=0.9)
+
+    # the assembly drawing: a page of references and a page of values
+    w, h = design.BOARD_W, design.BOARD_H
+    text(board, "Assembly, page 1 of 2: the reference of each part (its value is on page 2)", 0, h + 3.0, size=1.2, h=left,
+         layer=annotate.REFS)
+    text(board, "Assembly, page 2 of 2: the value of each part (its reference is on page 1)", 0, h + 3.0, size=1.2, h=left,
+         layer=annotate.VALUES)
+    cramped = annotate.place(board, (OX, OY, OX + w, OY + h), listed=packed, fixed=[r for r in comps if r.startswith("A")])
+    if cramped:
+        print("assembly drawing, no room beside the part (written small, inside its outline): "
+              + ", ".join("%s on the page of %s" % (r, page) for page, r, size in cramped))
 
     pcbnew.SaveBoard(out, board, True)                  # True: leave the project file alone
     print("board written: %d footprints, %d nets" % (len(comps), len(nets)))

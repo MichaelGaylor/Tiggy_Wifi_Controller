@@ -7,8 +7,8 @@ Generates the whole KiCad project from design.py and checks it with KiCad's own 
 Steps: project library -> schematic (one page per function, drawn by gen_sch.py) -> electrical
 rule check -> netlist, compared pin for pin with design.py -> board with the parts placed ->
 autorouting (Tracklayer, https://github.com/MichaelGaylor/Tracklayer) -> copper pours, a patch
-that the tracks have cut off joined to the rest with a via -> design rule check with the schematic
-compared against the board.  Reports land in build/; a fault found by a check ends the build.
+that the tracks have cut off joined to the rest with a via -> assembly drawing (a page of
+references, a page of values) -> design rule check with the schematic compared against the board.  Reports land in build/; a fault found by a check ends the build.
 
 Needs KiCad 10 (kicad-cli and the Python that comes with it) and, for routing, Tracklayer with
 numpy.  Hand edits to the .kicad_sch / .kicad_pcb are overwritten: change design.py.
@@ -54,7 +54,7 @@ def main():
                     help="use the routing of the last build again (refused if a pad has moved or the connections have changed)")
     ap.add_argument("--tracklayer", default=os.environ.get("TRACKLAYER", ""), help="Tracklayer's source directory, if it is not installed")
     ap.add_argument("--route-args", default="--engine grid --pitch 0.1 --no-fanout --layer-cost B.Cu=1.5",
-                    help="options for Tracklayer (default: %(default)s - its grid engine routes this board in a few minutes)")
+                    help="options for Tracklayer (default: %(default)s - its grid engine routes this board in a little over an hour)")
     args = ap.parse_args()
     cli, kipy = find_kicad()
     name = design.NAME
@@ -100,7 +100,9 @@ def main():
         if not line.startswith("Adding duplicate image handler"):   # (chatter from KiCad's Python)
             print("    ", line)
 
-    run([cli, "pcb", "export", "pdf", "--layers", "F.Fab,F.SilkS,Edge.Cuts", "--mode-single", "--black-and-white",
+    # the assembly drawing: the outlines and the silkscreen with every reference, then with every value
+    run([cli, "pcb", "export", "pdf", "--mode-multipage", "--layers", "Eco1.User,Eco2.User",
+         "--common-layers", "F.Fab,F.SilkS,Edge.Cuts", "--black-and-white",
          "-o", os.path.join(PROJECT, name + "-assembly.pdf"), pcb])
 
     print("design rule check")
@@ -122,7 +124,7 @@ def main():
 
 
 def route(args, unrouted, routed, build):
-    print("routing (this takes a few minutes)")
+    print("routing (this takes a little over an hour)")
     env = dict(os.environ)
     if args.tracklayer:
         env["PYTHONPATH"] = args.tracklayer + os.pathsep + env.get("PYTHONPATH", "")

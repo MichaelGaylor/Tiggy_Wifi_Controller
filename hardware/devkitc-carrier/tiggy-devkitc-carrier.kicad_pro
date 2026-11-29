@@ -276,6 +276,14 @@
     [
       "35d4c741-1696-5f74-aba4-37ca1a5026a6",
       "Ethernet"
+    ],
+    [
+      "c7687474-fc1d-57a1-9157-4f10703e81cc",
+      "Parallel port"
+    ],
+    [
+      "19ff0e15-5c63-583f-a2a4-cd8471981e7b",
+      "Parallel port inputs"
     ]
   ],
   "text_variables": {}

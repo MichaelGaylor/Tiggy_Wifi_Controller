@@ -142,7 +142,8 @@ P("L1", "Device:L", "6.8uH 2.7A", "Inductor_SMD:L_Sunlord_SWPA5040S", {1: "REG_S
   (REG_X + 5.3, REG_Y + 1.1, 0))
 C("22u 10V", "+5V", "GND", G, (REG_X + 10.5, REG_Y - 0.1, 0), C1206)
 C("22u 10V", "+5V", "GND", G, (REG_X + 10.5, REG_Y + 2.3, 0), C1206)
-REGULATOR = [p["ref"] for p in PARTS[_first:]]          # too close together for their values to be written beside them
+REGULATOR = [p["ref"] for p in PARTS[_first:]]          # too close together for their values to be written beside them:
+LEGENDS = [(REGULATOR, (REG_X - 5.5, REG_Y - 8.2))]     # a list of values on the assembly drawing, its top right corner here
 # Vias through the two 0 V planes beside the regulator's capacitors, more than the one the router
 # gives a group of pads: the data sheet asks for them there, to take heat to the back of the board,
 # and they shorten the way back to pin 4.
@@ -150,7 +151,7 @@ GND_VIAS = [(REG_X + 3.2, REG_Y + 4.4), (REG_X + 3.2, REG_Y + 6.0), (REG_X + 13.
 P(ref("D"), "Diode:SS34", "SS34", "Diode_SMD:D_SMA", {2: "+5V", 1: "5V_ESP"}, G, (58.0, 90.0, 0))
 R("1k", "+5V", "PWR_LED", G, (RX + 117.5, 69.6, 0))
 LED("green", "PWR_LED", "GND", G, (RX + 113.5, 69.6, 0))
-C("10u", "+3V3", "GND", G, (78.0, 81.0, 90), C1206)
+C("10u", "+3V3", "GND", G, (75.4, 81.0, 90), C1206)        # beside the Ethernet module's 3.3 V pins
 
 # ---------------------------------------------------------------------------
 # Step and direction for the drives, 5 V push-pull: X, Y, Z and A always, B and
@@ -201,6 +202,7 @@ for i, (pin, six, four) in enumerate(SELECT):
     P("JP%d" % (2 + i), "Jumper:Jumper_3_Bridged12", "3-pin header, jumper", HEADER3, {2: pin, 1: six, 3: four}, G,
       (JUMPERS[0] + JUMPER_PITCH * i, JUMPERS[1], 0))
     R("10k", six, "GND", G, (125.2 + 2.54 * i, 26.6, 270))
+LEGENDS.append((["JP%d" % (2 + i) for i in range(len(SELECT))], (JUMPERS[0] + 38.2, JUMPERS[1] + 2.5)))
 
 # ---------------------------------------------------------------------------
 # Inputs: seven opto-couplers.  A switch or an NPN sensor between the terminal
@@ -297,7 +299,7 @@ P("J12", "Connector_Generic:Conn_01x06", "Spindle", MC6,
 # not connected: the firmware asks the chip instead.
 # ---------------------------------------------------------------------------
 G = "Ethernet"
-ETH_X, ETH_Y = 102.16, 85.1                             # module header J1 pin 1, module turned jack down
+ETH_X, ETH_Y = 99.16, 85.1                              # module header J1 pin 1, module turned jack down
 P("A2", "tiggy:USR-ES1", "USR-ES1 (W5500)", "tiggy:USR-ES1_Socket", {
     1: "GND", 2: "GND", 3: "ETH_MOSI", 4: "ETH_SCLK", 5: "ETH_CS",
     7: "GND", 8: "+3V3", 9: "+3V3", 11: "ETH_RST", 12: "ETH_MISO",
@@ -309,7 +311,87 @@ R("10k", "+3V3", "ETH_CS", G, (x - 3.6, y, 0))         # not selected while the 
 x, y = dk_pin("IO46")
 R("10k", "ETH_MISO", "GND", G, (x + 3.6, y, 0))
 R("1k", "EN", "ETH_RST", G, (56.6, 41.2, 0))
-C("100n", "+3V3", "GND", G, (85.6, 80.0, 90))
+C("100n", "+3V3", "GND", G, (ETH_X - 16.56, 80.0, 90))
+
+# ---------------------------------------------------------------------------
+# Parallel port: a 26-way ribbon header for a control box that was made for a
+# PC's printer port.  The header is in the order of a PC's own: its pin 1 is
+# pin 1 of the 25-way D connector, 2 is 14, 3 is 2, 4 is 15 and so on, so the
+# lead of a PC (ribbon to a D socket on a bracket) fits and the box's own cable
+# goes into that.  What is on each pin of the D connector:
+#
+#    1  spindle speed (PWM)     2-9  step and direction of X, Y, Z, A
+#   10  emergency stop (in)     11  probe (in)      12, 13, 15  home X, Y, Z (in)
+#   14  drive enable            16  relay 1's signal        17  charge pump
+#   18-25  0 V
+#
+# Outputs: buffers of their own (5 V push-pull, as a PC's port), 100 ohm in
+# series.  Inputs: 4k7 to 5 V on each, as a PC's port has, then a Schmitt
+# trigger and a transistor that pulls the ESP32's pin low - the same pin as
+# the opto-isolated input of the same name, which stays as it is.  They cannot
+# simply join the terminals of those inputs: a terminal stands at the 12-24 V
+# supply, and that would go into the 5 V logic of the box.
+# ---------------------------------------------------------------------------
+G = "Parallel port"
+LPT_OUT = [(1, "SPINDLE"), (2, "STEP_X"), (3, "DIR_X"), (4, "STEP_Y"), (5, "DIR_Y"), (6, "STEP_Z"), (7, "DIR_Z"),
+           (8, "STEP_A"), (9, "DIR_A"), (14, "ENABLE"), (16, "OUT1"), (17, "CPUMP")]     # (D pin, what drives it)
+LPT_IN = [(10, "ESTOP"), (11, "PROBE"), (12, "LIM_X"), (13, "LIM_Y"), (15, "LIM_Z")]     # (D pin, the input it works)
+LPT_NAMES = {1: "spindle speed (PWM)", 2: "X step", 3: "X direction", 4: "Y step", 5: "Y direction", 6: "Z step",
+             7: "Z direction", 8: "A step", 9: "A direction", 10: "emergency stop", 11: "probe", 12: "home X",
+             13: "home Y", 14: "drive enable", 15: "home Z", 16: "relay 1's signal", 17: "charge pump"}
+
+
+def header_pin(d):
+    """The header's pin for a pin of the D connector (a ribbon takes the D's two rows alternately)."""
+    return 2 * d - 1 if d <= 13 else 2 * (d - 13)
+
+
+LPT_X, LPT_Y = 106.7, 89.6                              # header pin 1; the odd pins along the bottom edge
+pins = {header_pin(d): "DB%d" % d for d, _ in LPT_OUT + LPT_IN}
+pins.update({header_pin(d): "GND" for d in range(18, 26)})
+P("J15", "Connector_Generic:Conn_02x13_Odd_Even", "Parallel port", "Connector_IDC:IDC-Header_2x13_P2.54mm_Vertical",
+  pins, G, (LPT_X, LPT_Y, 90))
+drives = dict(LPT_OUT)
+# step and direction: one buffer each, its outputs in the order of the header's pins
+pins = {1: "GND", 19: "GND", 20: "+5V", 10: "GND"}
+for k, d in enumerate(range(9, 1, -1)):
+    pins[2 + k], pins[18 - k] = drives[d], "DB%d_B" % d
+P("U9", "74xx:74AHCT541", "74AHCT541", SOIC20W, pins, G, (LPT_X + 10.6, LPT_Y - 15.6, 270))
+C("100n", "+5V", "GND", G, (LPT_X + 18.3, LPT_Y - 13.6, 90))
+for n, first in ((1, 2), (2, 6)):                       # four resistors in a package, between the buffer and the header
+    pins = {}
+    for k in range(1, 5):
+        pins[k], pins[9 - k] = "DB%d" % (first + k - 1), "DB%d_B" % (first + k - 1)
+    P("RN%d" % n, "Device:R_Pack04", "100R x4", "Resistor_SMD:R_Array_Convex_4x0603", pins, G,
+      (LPT_X + 6.8 + 5.1 * (n - 1), LPT_Y - 7.9, 90))
+# the other four outputs
+P("U10", "74xx:74AHCT125", "74AHCT125", SOIC14, {
+    10: "GND", 9: drives[1], 8: "DB1_B", 13: "GND", 12: drives[14], 11: "DB14_B",
+    1: "GND", 2: drives[16], 3: "DB16_B", 4: "GND", 5: drives[17], 6: "DB17_B", 14: "+5V", 7: "GND",
+}, G, (LPT_X - 1.0, LPT_Y - 14.2, 270))
+C("100n", "+5V", "GND", G, (LPT_X + 1.3, LPT_Y - 20.0, 0))
+for i, d in enumerate((1, 14, 16, 17)):
+    R("100R", "DB%d" % d, "DB%d_B" % d, G, (LPT_X - 3.5 + 2.0 * i, LPT_Y - 7.9, 90))
+
+G = "Parallel port inputs"
+LPT_RX, LPT_RY = LPT_X + 27.5, 52.0                     # the first receiver's pull-up; the others below it
+GATES = {13: (13, 12), 12: (1, 2), 11: (11, 10), 10: (5, 6), 15: (9, 8)}    # D pin: (input, output) of its Schmitt trigger
+pins = {14: "+3V3", 7: "GND", 3: "GND"}                 # (the sixth gate is not used: its input to 0 V)
+for d, (a, y) in GATES.items():
+    pins[a], pins[y] = "DB%d_F" % d, "DB%d_G" % d
+P("U8", "74xx:74HC14", "74LVC14", SOIC14, pins, G, (LPT_RX - 14.9, LPT_RY + 7.1, 0))    # (room for a via beside each diode)
+C("100n", "+3V3", "GND", G, (LPT_RX - 14.9, LPT_RY + 0.6, 0))
+works = dict(LPT_IN)
+for i, d in enumerate((13, 12, 11, 10, 15)):            # (the header's pins from the right, then pin 4 from the left)
+    y = LPT_RY + 3.55 * i
+    R("4k7", "+5V", "DB%d" % d, G, (LPT_RX, y, 90))                 # as a PC's port has
+    R("4k7", "DB%d_F" % d, "DB%d" % d, G, (LPT_RX - 2.5, y, 0))
+    C("10n", "DB%d_F" % d, "GND", G, (LPT_RX - 5.0, y, 90))
+    P(ref("D"), "Diode:BAT54S", "BAT54S", SOT23, {1: "GND", 2: "+5V", 3: "DB%d_F" % d}, G, (LPT_RX - 7.9, y, 0))
+    P("Q%d" % (4 + i), "Transistor_FET:AO3400A", "AO3400A", SOT23, {1: "DB%d_G" % d, 2: "GND", 3: works[d]}, G,
+      (LPT_RX - 25.2, y - 0.8, 180))                    # to the left of U9 and higher, to leave the way to its inputs open
+LEGENDS.append(([p["ref"] for p in PARTS if p["group"].startswith("Parallel port") and p["ref"].rstrip("0123456789") in "CDQR"],
+                (LPT_X + 0.6, LPT_RY - 1.8)))
 
 G = "Mechanical"
 for i, (x, y) in enumerate([(4.5, 4.5), (BOARD_W - 4.5, 4.5), (4.5, BOARD_H - 4.5), (BOARD_W - 4.5, BOARD_H - 4.5)]):

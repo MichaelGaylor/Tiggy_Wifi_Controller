@@ -1,6 +1,6 @@
 # Tiggy DevKitC carrier (revision A)
 
-A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (environment `esp32s3-devkitc`, octal-memory modules such as N16R8), for either of the firmware's terminal layouts: **six axes**, or **four axes** with three relays, a charge pump and a spindle encoder. Four jumpers choose. KiCad 10 project, two layers, 182 x 95 mm.
+A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (environment `esp32s3-devkitc`, octal-memory modules such as N16R8), for either of the firmware's terminal layouts: **six axes**, or **four axes** with three relays, a charge pump and a spindle encoder. Four jumpers choose. A ribbon header takes a control box that was made for a PC's parallel port. KiCad 10 project, two layers, 182 x 95 mm.
 
 ![The board, component side](tiggy-devkitc-carrier-top.png)
 
@@ -18,6 +18,7 @@ A carrier board for an **ESP32-S3-DevKitC-1** running the Tiggy firmware (enviro
 | Spindle sensor | Its own six-way plug: 5 V, 0 V, A, B, Z. Encoder with or without index, or a single sensor on Z. 5 V pull-ups (open-collector sensors connect directly), Schmitt triggers, good for the 250 000 lines a second the firmware reads. Without a sensor the three are auxiliary inputs 2 to 4. With six axes, A and B are the limit/home inputs of the B and C axes. |
 | Outputs | Three relays (Omron G5LE-1, 5 V coil) on auxiliary outputs 1 to 3, each switched by a MOSFET so the coil gets its full 5 V; changeover contacts on three-way plugs, an LED each. With the jumpers set for four axes. |
 | Spindle speed | The spindle PWM as 0 to 10 V for a frequency converter (needs 12 V or more at the supply terminal), and as a 5 V PWM signal. The charge pump output (four axes) is on the same plug. |
+| Parallel port | A 26-way ribbon header in the order of a PC's printer port, for a control box that was made for one: step and direction of X, Y, Z and A, enable, charge pump, spindle PWM and relay 1's signal out; emergency stop, probe and three home switches in ([below](#parallel-port)). |
 | Ethernet | Socket for a **USR-ES1** W5500 module (the "W5500 Lite", WIZ820io pin order), wired as firmware 1.2 has it: chip select on GPIO 47, the interrupt output not connected. |
 
 Plugs are Phoenix MC 1,5/..-G-3,81 (signals) and MSTBA 2,5/..-G-5,08 (supply, relays), or the many compatible "15EDG" parts.
@@ -44,6 +45,27 @@ Whichever side is not chosen is held off by pull-down resistors: with six axes t
 If the links and the firmware do not agree nothing is damaged, but outputs do the wrong thing: links for six axes with the firmware on four puts the charge pump's square wave on the C drive's step input, and links for four with the firmware on six operates the relays whenever B or C moves. So set both before connecting anything to the B and C plugs or to the relays.
 
 With six axes there is no charge pump, no relay and no encoder - the firmware has no pins left for them. A single sensor giving one pulse per turn still works, on terminal Z of the spindle sensor plug. The limit switches of B and C go on that plug's A and B terminals: a switch or an NPN sensor to 0 V, as on the other inputs, but these two are not opto-isolated.
+
+## Parallel port
+
+For a machine whose control box has a 25-way parallel-port connector: the box and its cable stay, and the controller takes the place of the PC's port. The header (J15, on the bottom edge) is in the order of a PC motherboard's own printer-port header - its pin 1 is pin 1 of the D connector, 2 is 14, 3 is 2, 4 is 15 and so on - so the lead sold for a PC, a 26-way ribbon with a 25-way D socket on a bracket, fits it, and the box's cable goes into that. The triangle on the board marks pin 1, the ribbon's marked edge. Pin 26 is not connected: a PC's own header has no pin there and some leads have that hole blocked, so for such a lead pull pin 26 out of the header before it is soldered in.
+
+| D connector pin | | D connector pin | |
+|---|---|---|---|
+| 1 | Spindle speed (PWM, 5 V) | 10 | Emergency stop (in) |
+| 2, 3 | X step, direction | 11 | Probe (in) |
+| 4, 5 | Y step, direction | 12 | Home X (in) |
+| 6, 7 | Z step, direction | 13 | Home Y (in) |
+| 8, 9 | A step, direction | 15 | Home Z (in) |
+| 14 | Drive enable | 18 to 25 | 0 V |
+| 16 | Relay 1's signal | | |
+| 17 | Charge pump | | |
+
+- **The outputs** are 5 V push-pull, as a PC's port, from buffers of their own (no drive plug shares one), each through 100 ohm. They carry the same signals as the plugs: a drive on the X plug and a box on the ribbon both move.
+- **The inputs** have 4.7 k to 5 V each, as a PC's port has, so a switch to 0 V, an open-collector output or a 5 V logic output works them. Each goes through a Schmitt trigger and a transistor to the ESP32 pin of the board's own input of the same name; the screw terminals for those inputs stay in use, and either one operates the input. These five are not opto-isolated - a parallel port never was.
+- **Which way up a signal is** - a switch that opens or closes, an enable that is high or low - is set in the control software, signal by signal (in Mach3: Ports and Pins, the *Active Low* column).
+- **Charge pump (17) and relay 1's signal (16)** are there with the jumpers and the firmware set for **four axes**; with six those two pins stay low. A is an axis of its own: for a gantry with two motors on Y, make A a slave of Y in the control software.
+- The inputs are **not wired across the screw terminals** of the opto-isolated inputs, although they work the same pins: a terminal stands at the 12-24 V supply through its lamp, and that would go into the 5 V logic of the box.
 
 ## Which pin does what
 
@@ -73,6 +95,7 @@ These are the firmware's own maps (`firmware/main/pin_config.h`, `pin_layout.c`)
 - The spindle sensor inputs need a **74LVC14** (U4). A 74HC14 fits the footprint but is not 5 V tolerant on a 3.3 V supply.
 - With six axes the limit/home inputs of B and C are the spindle sensor's inputs: protected like them (24 V on a terminal does no harm), but not opto-isolated.
 - A short on the 5 V sensor supply resets the board (the regulator limits the current); there is no separate fuse for it.
+- The parallel port's inputs and outputs are 5 V logic referred to the board's 0 V, with no isolation: the control box and this board share their 0 V through the ribbon.
 - With USB alone the ESP32 runs, but the drive outputs, relays and inputs need the 12-24 V supply.
 
 ## How the project is made
@@ -83,8 +106,10 @@ Everything is generated from [`gen/design.py`](gen/design.py), which holds the c
 python gen/build.py --tracklayer path/to/Tracklayer
 ```
 
-writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes about twenty minutes, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
+writes the project's own library (the two module sockets), the schematic, runs KiCad's electrical rule check, exports the netlist and compares it with `design.py`, places the parts on the board from that netlist, routes it with [Tracklayer](https://github.com/MichaelGaylor/Tracklayer), fills the copper pours, adds the vias through the two 0 V planes that `design.py` asks for beside the regulator, joins with a via any patch of the 0 V pour that the tracks have cut off from the rest, and runs KiCad's design rule check with the schematic compared against the board. The build ends with an error if any of the checks finds a fault. Reports are written to `build/`. It needs KiCad 10 (`kicad-cli` and the Python that comes with it; where KiCad is not in `C:\Program Files\KiCad\10.0`, set `KICAD_BIN` and `KICAD_SHARE` to its `bin` and `share/kicad` directories) and takes a little over an hour, nearly all of it routing. `--keep-routing` reuses the last routing when no pad has moved and nothing is connected differently.
 
-The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
+The schematic has a page for each function - controller, supply, drives, the B and C drives with the jumpers, drive enable, inputs, spindle sensor, relays, spindle speed, Ethernet, the parallel port and its inputs - each drawn as a circuit, with wires. A name in a pointed box is a signal that goes to another page; the page it goes to is written beside it. Where each part is drawn is in [`gen/gen_sch.py`](gen/gen_sch.py); what it is connected to stays in `design.py`, and the build fails if the drawing and `design.py` ever disagree about a single pin. Hand edits to a `.kicad_sch` or to the `.kicad_pcb` are lost at the next build: change the two files in `gen/`, or stop using the generator and carry on in KiCad.
+
+The assembly drawing ([`tiggy-devkitc-carrier-assembly.pdf`](tiggy-devkitc-carrier-assembly.pdf)) is two pages off the board: the part outlines and the silkscreen with every reference, then the same with every value. [`gen/annotate.py`](gen/annotate.py) writes each one inside its part's outline where that is big enough and beside it where it is not, clear of the other parts, the other labels, the holes and the silkscreen. Where parts stand too close together for that (round the regulator, and the parallel port's inputs), their values are in a list on the second page. The references are on layer `Eco1.User` of the board and the values on `Eco2.User`. The parts list is [`tiggy-devkitc-carrier-bom.csv`](tiggy-devkitc-carrier-bom.csv).
 
 Dimensions used for the sockets: Espressif's drawing of the ESP32-S3-DevKitC-1 v1.1 (25.40 x 62.74 mm, rows 22.86 mm apart, last pin 8.00 mm from the USB end) and USR IOT's data sheet of the USR-ES1 (two rows of six pins 20.32 mm apart; left row seen from above with the socket away from you: GND, GND, MOSI, SCLK, SCS, INT; right row: GND, 3.3 V, 3.3 V, NC, RST, MISO). The module sold as "W5500 Lite" (HanRun HR961160C socket) is the same: its seller's dimension drawing gives the same 23 x 25 mm board, the same rows 20.32 mm apart and the same two rows of names, and photographs of it show the row marked G, G, MO, SCK, CS, INT on that same side.
