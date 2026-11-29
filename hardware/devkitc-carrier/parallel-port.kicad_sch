@@ -2015,7 +2015,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 172.72 68.58 180)
+		(at 185.42 73.66 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -2024,11 +2024,11 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "00f1d3f6-a241-5755-991e-318e3f80328a")
-		(property "Reference" "#PWR1107" (at 172.72 68.58 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(property "Value" "GND" (at 172.72 64.68 0) (hide yes) (effects (font (size 1.1 1.1))))
-		(property "Footprint" "" (at 172.72 68.58 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(property "Datasheet" "" (at 172.72 68.58 0) (hide yes) (effects (font (size 1.27 1.27))))
-		(property "Description" "" (at 172.72 68.58 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1107" (at 185.42 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Value" "GND" (at 185.42 77.56 0) (hide yes) (effects (font (size 1.1 1.1))))
+		(property "Footprint" "" (at 185.42 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Datasheet" "" (at 185.42 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Description" "" (at 185.42 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(pin "1" (uuid "9666e5c1-3b28-55dc-9586-411925954a69"))
 		(instances
 			(project "tiggy-devkitc-carrier"
@@ -2695,9 +2695,14 @@
 		(uuid "3f23c2e5-c8e0-5eda-9f33-3c662e7e36a0")
 	)
 	(wire
-		(pts (xy 172.72 68.58) (xy 172.72 73.66))
+		(pts (xy 172.72 67.31) (xy 172.72 73.66))
 		(stroke (width 0) (type default))
-		(uuid "4fc0515e-4391-566b-a77e-02260e155259")
+		(uuid "bdfa961d-a70f-52ff-838c-ad40bd56df8d")
+	)
+	(wire
+		(pts (xy 172.72 67.31) (xy 185.42 67.31))
+		(stroke (width 0) (type default))
+		(uuid "c019722d-ff21-533a-bef9-dab4149dd9d5")
 	)
 	(wire
 		(pts (xy 172.72 73.66) (xy 172.72 76.2))
@@ -2748,6 +2753,11 @@
 		(pts (xy 177.8 33.02) (xy 177.8 96.52))
 		(stroke (width 0) (type default))
 		(uuid "c32b7137-25d6-512d-aa69-26a3828cf87d")
+	)
+	(wire
+		(pts (xy 185.42 67.31) (xy 185.42 73.66))
+		(stroke (width 0) (type default))
+		(uuid "a29aace5-43b8-5179-991a-2aef34fc0aac")
 	)
 	(wire
 		(pts (xy 228.6 38.1) (xy 228.6 40.64))

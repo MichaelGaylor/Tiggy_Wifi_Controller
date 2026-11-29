@@ -624,8 +624,8 @@ def page_lpt(pg):
     pg.glabel("DB15", P(69, 39), 0, "output")
     for d in range(18, 26):                                 # 0 V
         pg.wire(at[d], (68 * U, at[d][1]))
-    pg.wire(P(68, 36), P(68, 27))
-    pg.gnd(P(68, 27), "U")
+    pg.wire(P(68, 36), P(68, 26.5), P(73, 26.5), P(73, 29))   # over the two wires that come down beside the header
+    pg.gnd(P(73, 29))
     pg.nc(j["26"])
 
     w = pg.place("U10", *P(90, 22), unit=5)                 # the rest of U10, and a capacitor beside each of the two ICs
