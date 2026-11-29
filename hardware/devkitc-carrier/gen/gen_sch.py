@@ -612,21 +612,26 @@ def page_lpt(pg):
         pg.wire(g[out], P(46, y))
         return r
 
-    pg.wire(gate(1, 13, 16), P(70, 13), P(70, 38), at[16])  # over the top of the header, to its even pins
-    pg.wire(gate(2, 20, 17), P(69, 20), P(69, 37), at[17])
+    pg.wire(gate(1, 13, 16), P(73, 13), P(73, 38), at[16])  # over the top of the header, to its even pins
+    pg.wire(gate(2, 20, 17), P(72, 20), P(72, 37), at[17])
     pg.wire(gate(3, 52, 1), P(58, 52), P(58, 40), at[1])
-    pg.wire(gate(4, 59, 14), P(68, 59), P(68, 40), at[14])  # and round below it
+    pg.wire(gate(4, 59, 14), P(71, 59), P(71, 40), at[14])  # and round below it
 
     for d in (10, 11, 12, 13):                              # the inputs: to the next page
-        pg.wire(at[d], (60 * U, at[d][1]))
-        pg.glabel("DB%d" % d, (60 * U, at[d][1]), 180, "output")
-    pg.wire(at[15], P(69, 39))
-    pg.glabel("DB15", P(69, 39), 0, "output")
+        pg.wire(at[d], (59 * U, at[d][1]))
+        pg.glabel("DB%d" % d, (59 * U, at[d][1]), 180, "output")
+    pg.wire(at[15], P(74.5, 39))
+    pg.glabel("DB15", P(74.5, 39), 0, "output")
     for d in range(18, 26):                                 # 0 V
-        pg.wire(at[d], (68 * U, at[d][1]))
-    pg.wire(P(68, 36), P(68, 26.5), P(73, 26.5), P(73, 29))   # over the two wires that come down beside the header
-    pg.gnd(P(73, 29))
+        pg.wire(at[d], (71 * U, at[d][1]))
+    pg.wire(P(71, 36), P(71, 26.5), P(76, 26.5), P(76, 29))   # over the two wires that come down beside the header
+    pg.gnd(P(76, 29))
     pg.nc(j["26"])
+    for d in range(1, 26):                                  # beside each pin, the pin of the D connector it goes to
+        if d <= 13:
+            pg.text("D%d" % d, (61.7 * U, at[d][1] - 0.3), size=1.0, justify="right bottom")
+        else:
+            pg.text("D%d" % d, (67.3 * U, at[d][1] - 0.3), size=1.0)
 
     w = pg.place("U10", *P(90, 22), unit=5)                 # the rest of U10, and a capacitor beside each of the two ICs
     pg.sup("+5V", P(90, 15))
@@ -649,10 +654,14 @@ def page_lpt(pg):
     for i, (a, b) in enumerate(zip(pin, what)):
         pg.text(a, P(86, 37.6 + 1.4 * i), justify="right bottom")
         pg.text(b, P(87, 37.6 + 1.4 * i))
-    pg.text("The header is in the order of a PC's own: its pin 1 is pin 1 of the D connector, 2 is 14, 3 is 2, 4 is 15", P(14, 64.5))
-    pg.text("and so on.  A PC's printer-port lead (26-way ribbon to a 25-way D socket) fits, and the control box's cable goes into that.",
-            P(14, 66))
-    pg.text("Charge pump and relay 1's signal: with four axes (jumpers, page \"Drives B, C\").  The inputs: next page.", P(14, 67.5))
+    pg.text("D1 to D25 at the header: the pin of the 25-way D connector that each pin goes to through a ribbon lead.", P(14, 63.5),
+            bold=True)
+    pg.text("Nothing is crossed: the header's row that starts at pin 1 is D1 to D13 in order, and its other row is D14 to D25.",
+            P(14, 65))
+    pg.text("(A header is numbered across its two rows, 1 facing 2, and a D connector along them: header pin 2 is D14, pin 3 is D2.)",
+            P(14, 66.5))
+    pg.text("A PC's printer-port lead (26-way ribbon to a 25-way D socket) fits, and the control box's cable goes into that.", P(14, 68))
+    pg.text("Charge pump and relay 1's signal: with four axes (jumpers, page \"Drives B, C\").  The inputs: next page.", P(14, 69.5))
 
 
 def page_lpt_inputs(pg):

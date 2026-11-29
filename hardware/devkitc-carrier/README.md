@@ -48,7 +48,17 @@ With six axes there is no charge pump, no relay and no encoder - the firmware ha
 
 ## Parallel port
 
-For a machine whose control box has a 25-way parallel-port connector: the box and its cable stay, and the controller takes the place of the PC's port. The header (J15, on the bottom edge) is in the order of a PC motherboard's own printer-port header - its pin 1 is pin 1 of the D connector, 2 is 14, 3 is 2, 4 is 15 and so on - so the lead sold for a PC, a 26-way ribbon with a 25-way D socket on a bracket, fits it, and the box's cable goes into that. The triangle on the board marks pin 1, the ribbon's marked edge. Pin 26 is not connected: a PC's own header has no pin there and some leads have that hole blocked, so for such a lead pull pin 26 out of the header before it is soldered in.
+For a machine whose control box has a 25-way parallel-port connector: the box and its cable stay, and the controller takes the place of the PC's port. The header (J15, on the bottom edge) is wired as a PC motherboard's own printer-port header, so the lead sold for a PC, a 26-way ribbon with a 25-way D socket on a bracket, fits it, and the box's cable goes into that. The triangle on the board marks pin 1, the ribbon's marked edge.
+
+Nothing is crossed in such a lead: the row of the header that starts at the triangle is the D connector's pins 1 to 13 in order, and the other row is its pins 14 to 25. The pin of the D connector at each place of the header, seen from above with the board's edge at the bottom:
+
+```
+ 14  15  16  17  18  19  20  21  22  23  24  25   -
+  1   2   3   4   5   6   7   8   9  10  11  12  13
+  ^ triangle                                (board edge)
+```
+
+A ribbon header's own pin numbers go across its two rows, 1 facing 2, where a D connector's go along them: so the header's pin 2 is D connector pin 14, and its pin 3 is D connector pin 2. The schematic shows both, the header's own number on each pin and the D connector's (D1 to D25) beside it; the table below goes by the D connector. The last place of the second row (the header's pin 26) is not connected: a PC's own header has no pin there and some leads have that hole blocked, so for such a lead pull pin 26 out of the header before it is soldered in.
 
 | D connector pin | | D connector pin | |
 |---|---|---|---|

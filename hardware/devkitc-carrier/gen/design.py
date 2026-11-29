@@ -315,10 +315,14 @@ C("100n", "+3V3", "GND", G, (ETH_X - 16.56, 80.0, 90))
 
 # ---------------------------------------------------------------------------
 # Parallel port: a 26-way ribbon header for a control box that was made for a
-# PC's printer port.  The header is in the order of a PC's own: its pin 1 is
-# pin 1 of the 25-way D connector, 2 is 14, 3 is 2, 4 is 15 and so on, so the
-# lead of a PC (ribbon to a D socket on a bracket) fits and the box's own cable
-# goes into that.  What is on each pin of the D connector:
+# PC's printer port.  The header is wired as a PC's own, so the lead of a PC
+# (ribbon to a D socket on a bracket) fits and the box's own cable goes into
+# that.  Nothing is crossed in such a lead: the header's row that starts at
+# pin 1 is the D connector's pins 1 to 13 in order and its other row is 14 to
+# 25.  Only the numbering differs - a header's goes across its two rows (1
+# facing 2), a D connector's along them - so the header's pin 2 is D pin 14 and
+# its pin 3 is D pin 2: header_pin() below.  Everything here goes by the pin
+# of the D connector.  What is on each of them:
 #
 #    1  spindle speed (PWM)     2-9  step and direction of X, Y, Z, A
 #   10  emergency stop (in)     11  probe (in)      12, 13, 15  home X, Y, Z (in)
