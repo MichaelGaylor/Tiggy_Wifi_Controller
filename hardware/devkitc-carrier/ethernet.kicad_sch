@@ -485,7 +485,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "458a5b5c-c636-5852-9c46-214920e2c139")
-		(property "Reference" "#PWR1001" (at 149.86 76.2 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1101" (at 149.86 76.2 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND"
 			(at 145.96 76.2 90)
 			(hide yes)
@@ -498,7 +498,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1001")
+					(reference "#PWR1101")
 					(unit 1)
 				)
 			)
@@ -569,7 +569,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "534b8c10-3d61-5959-b64a-dfb166fac6ab")
-		(property "Reference" "#PWR1002" (at 127 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1102" (at 127 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "+3V3" (at 127 57.26 0) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 127 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 127 60.96 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -578,7 +578,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1002")
+					(reference "#PWR1102")
 					(unit 1)
 				)
 			)
@@ -638,7 +638,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b4b80216-8404-546d-ae4a-b9a612822b14")
-		(property "Reference" "#PWR1003" (at 121.92 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1103" (at 121.92 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "+3V3" (at 121.92 92.82 0) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 121.92 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 121.92 96.52 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -647,7 +647,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1003")
+					(reference "#PWR1103")
 					(unit 1)
 				)
 			)
@@ -708,7 +708,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8e388d14-a188-5752-bba1-89d6571228e8")
-		(property "Reference" "#PWR1004" (at 172.72 76.2 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1104" (at 172.72 76.2 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND"
 			(at 176.62 76.2 90)
 			(hide yes)
@@ -721,7 +721,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1004")
+					(reference "#PWR1104")
 					(unit 1)
 				)
 			)
@@ -738,7 +738,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7f3f37b8-2290-529e-9213-9e8dc6685499")
-		(property "Reference" "#PWR1005" (at 182.88 66.04 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1105" (at 182.88 66.04 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "+3V3" (at 182.88 62.34 0) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 182.88 66.04 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 182.88 66.04 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -747,7 +747,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1005")
+					(reference "#PWR1105")
 					(unit 1)
 				)
 			)
@@ -796,7 +796,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "1a83f0af-c15f-57b6-942f-4384871146fa")
-		(property "Reference" "#PWR1006" (at 193.04 78.74 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1106" (at 193.04 78.74 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND" (at 193.04 82.64 0) (hide yes) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 193.04 78.74 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 193.04 78.74 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -805,7 +805,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1006")
+					(reference "#PWR1106")
 					(unit 1)
 				)
 			)
@@ -866,7 +866,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d40fbdf8-aae5-5848-87d2-16b13b73d284")
-		(property "Reference" "#PWR1007" (at 185.42 114.3 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1107" (at 185.42 114.3 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND" (at 185.42 118.2 0) (hide yes) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 185.42 114.3 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 185.42 114.3 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -875,7 +875,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/35d4c741-1696-5f74-aba4-37ca1a5026a6"
-					(reference "#PWR1007")
+					(reference "#PWR1107")
 					(unit 1)
 				)
 			)

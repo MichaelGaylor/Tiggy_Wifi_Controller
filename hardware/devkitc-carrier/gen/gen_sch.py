@@ -230,7 +230,7 @@ def page_supply(pg):
     pg.sup("PWR_FLAG", P(22, y + 11))
     pg.wire(P(22, y + 11), P(22, y + 13))
     pg.gnd(P(22, y + 13))
-    pg.text("0 V: one plane, both sides of the board.", P(30, y + 12.5))
+    pg.text("0 V: two planes inside the board, and poured round the tracks on both sides.", P(30, y + 12.5))
 
 
 def page_drives(pg):
@@ -305,8 +305,9 @@ def page_bc(pg):
         s, d = out["STEP_" + axis], out["DIR_" + axis]
         pg.wire(s, (66 * U, s[1]), (66 * U, p["1"][1]), p["1"])
         pg.wire(d, (64 * U, d[1]), (64 * U, p["2"][1]), p["2"])
-        pg.label("%s_STEP" % axis, (70 * U, p["1"][1]))
-        pg.label("%s_DIR" % axis, (70 * U, p["2"][1]))
+        for net, at, dy in (("%s_STEP" % axis, s, -1.5), ("%s_DIR" % axis, d, 1.5)):   # and on to its lamp
+            pg.wire((60 * U, at[1]), (60 * U, at[1] + dy * U))
+            pg.glabel(net, (60 * U, at[1] + dy * U), 0, "output")
         pg.wire((76 * U, p["3"][1]), p["3"])
         pg.glabel("%s_EN" % axis, (76 * U, p["3"][1]), 180, "input")
 
@@ -329,15 +330,19 @@ def page_enable(pg):
     pg.wire(P(18, 33), u["2"])
     pg.signal("ENABLE", P(18, 33), "L")
     pg.to_gnd("R", "ENABLE", P(30, 33))                     # off while the ESP32 is in reset
-    pg.wire(P(42, 33), P(42, 39))
-    for n in range(3, 9):
+    pg.wire(P(42, 33), P(42, 40))
+    for n in range(3, 10):
         pg.wire(P(42, 31 + n), u[str(n)])
     for i, name in enumerate(["%s_EN" % axis for axis in "XYZABC"] + ["EN_5V"]):
         pg.wire(u[str(18 - i)], P(64, 33 + i))
         pg.glabel(name, P(64, 33 + i), 0, "output")
-    pg.nc(u["11"])
-    pg.wire(u["9"], P(44, 40), P(44, 47), P(52, 47))        # the spare input, and both output enables
-    pg.wire(u["1"], P(44, 42))
+    pg.wire(u["11"], P(60, 40), P(60, 44))                  # the last one lights the lamp
+    lamp = pg.two("R", "LAMP_EN", "LAMP_EN_A", P(60, 44), "R")
+    k = pg.two("D", "LAMP_EN_A", "GND", lamp, "R")
+    pg.wire(k, P(68, 44), P(68, 46))
+    pg.gnd(P(68, 46))
+    pg.text("lit: the enable output is high", P(60, 49))
+    pg.wire(u["1"], P(44, 42), P(44, 47), P(52, 47))        # both output enables: always on
     pg.wire(u["19"], P(44, 43))
     pg.wire(u["10"], P(52, 47))
     pg.gnd(P(52, 47))
@@ -346,7 +351,27 @@ def page_enable(pg):
     pg.wire(P(52, 26), P(58, 26))
     pg.to_gnd("C", "+5V", P(58, 26), group="Enable")
     pg.text("A buffer for each drive, so that no output has more than one drive's enable input to supply.", P(16, 54))
-    pg.text("The seventh is the parallel port's (through 100 ohm there); the last is not used.", P(16, 55.5))
+    pg.text("The seventh is the parallel port's (through 100 ohm there); the last has only the lamp to feed.", P(16, 55.5))
+
+
+def page_lamps(pg):
+    """A lamp on the step and on the direction output of each of the six drives."""
+    for x, kind, title in ((18, "STEP", "Step"), (62, "DIR", "Direction")):
+        pg.text(title, P(x, 16.5), size=1.8, bold=True)
+        for i, axis in enumerate("XYZABC"):
+            y = 21 + 6 * i
+            net = "%s_%s" % (axis, kind)
+            pg.wire(P(x, y), P(x + 6, y))
+            pg.glabel(net, P(x, y), 180, "input")
+            k = pg.two("D", net + "_A", "GND", pg.two("R", net, net + "_A", P(x + 6, y), "R"), "R")
+            pg.wire(k, P(x + 16, y))
+        pg.wire(P(x + 16, 21), P(x + 16, 54))               # 0 V down the right of the column
+        pg.gnd(P(x + 16, 54))
+    pg.text("Green, step: a step pulse lasts a few microseconds, so this lamp glows with the speed of the axis -", P(14, 61))
+    pg.text("bright in a fast move, too dim to see at a crawl.  Yellow, direction: lit while the output is high.", P(14, 62.5))
+    pg.text("Every lamp is on the 5 V output of a buffer, none on a pin of the ESP32.  The lamps of enable and of the", P(14, 64.5))
+    pg.text("charge pump: pages \"Drive enable\" and \"Spindle speed\".  On the board all fourteen stand together, beside the jumpers.",
+            P(14, 66))
 
 
 def _input(pg, x0, y0, n, name, net, terminal, via=None):
@@ -519,6 +544,10 @@ def page_spindle(pg):
     pg.wire(c["8"], P(62, y2), P(62, y + 4), j["4"])
     pg.wire(P(62, y2), P(66, y2))                           # and to the parallel port
     pg.glabel("CP_O", P(66, y2), 0, "output")
+    lamp = pg.two("R", "CP_O", "CP_A", P(36, y2), "D")      # its lamp
+    pg.to_gnd("D", "CP_A", lamp)
+    pg.text("lit: the charge pump", P(42, y2 + 4.5))
+    pg.text("is running", P(42, y2 + 5.8))
 
     s = pg.place("U5", *P(47, 60), unit=2)                  # the amplifier's other half, parked
     pg.wire(s["5"], P(42, 59))
@@ -708,7 +737,9 @@ PAGES = [
      "Four pins of the ESP32 are either the B and C drives (six axes) or the relays and the charge pump (four axes).\n"
      "A jumper for each chooses.", page_bc),
     ("enable", "Drive enable", "drive-enable.kicad_sch",
-     "The enable signal to the six drives, as 5 V push-pull outputs.", page_enable),
+     "The enable signal to the six drives, as 5 V push-pull outputs, and its lamp.", page_enable),
+    ("lamps", "Lamps", "lamps.kicad_sch",
+     "A lamp on the step output and one on the direction output of each drive.", page_lamps),
     ("inputs", "Inputs", "inputs.kicad_sch",
      "Seven opto-isolated inputs: four limit switches, emergency stop, probe, one spare.", page_inputs),
     ("sensor", "Spindle sensor", "spindle-sensor.kicad_sch",
@@ -716,7 +747,8 @@ PAGES = [
     ("relays", "Relays", "relays.kicad_sch",
      "Three relays on the auxiliary outputs 1 to 3, each with a lamp.  With four axes only: page \"Drives B, C\".", page_relays),
     ("spindle", "Spindle speed", "spindle-speed.kicad_sch",
-     "The spindle's speed as PWM and as 0 to 10 V for a frequency converter, and the charge pump signal.", page_spindle),
+     "The spindle's speed as PWM and as 0 to 10 V for a frequency converter, and the charge pump signal with its lamp.",
+     page_spindle),
     ("ethernet", "Ethernet", "ethernet.kicad_sch",
      "Socket for a USR-ES1 (W5500) module.", page_ethernet),
     ("lpt", "Parallel port", "parallel-port.kicad_sch",
@@ -754,7 +786,7 @@ def build():
     root = pages[0]
     root.text("The other pages", P(86, 14.5), size=1.8, bold=True)
     for number, (key, title, file, note, fn) in enumerate(PAGES[1:], 2):
-        x, y = P(86, 17 + 4.4 * (number - 2))
+        x, y = P(86, 17 + 4.0 * (number - 2))
         sheets.append(["sheet", ["at", x, y], ["size", 14 * U, 2.5 * U], ["exclude_from_sim", "no"], ["in_bom", "yes"],
                        ["on_board", "yes"], ["dnp", "no"], ["fields_autoplaced", "yes"],
                        ["stroke", ["width", 0.1524], ["type", "solid"]], ["fill", ["color", 0, 0, 0, "0.0000"]],

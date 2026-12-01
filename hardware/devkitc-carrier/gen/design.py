@@ -26,12 +26,14 @@ def P(ref, sym, value, fp, pins, group, pcb, **fields):
                       group=group, pcb=pcb, fields=fields))
 
 
+R0402 = "Resistor_SMD:R_0402_1005Metric"
 R0603 = "Resistor_SMD:R_0603_1608Metric"
 R0805 = "Resistor_SMD:R_0805_2012Metric"
 R1206 = "Resistor_SMD:R_1206_3216Metric"
 C0603 = "Capacitor_SMD:C_0603_1608Metric"
 C1206 = "Capacitor_SMD:C_1206_3216Metric"
 LED0805 = "LED_SMD:LED_0805_2012Metric"
+LED0805_BARE = "tiggy:LED_0805_NoOutline"               # the same less its outline on the silkscreen (gen_lib.py)
 SOT23 = "Package_TO_SOT_SMD:SOT-23"
 MC4 = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_4-G-3.81_1x04_P3.81mm_Horizontal"
 MC6 = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_6-G-3.81_1x06_P3.81mm_Horizontal"
@@ -57,8 +59,8 @@ def C(value, a, b, group, pcb, fp=C0603):
     P(ref("C"), "Device:C", value, fp, {1: a, 2: b}, group, pcb)
 
 
-def LED(value, anode, cathode, group, pcb):
-    P(ref("D"), "Device:LED", value, LED0805, {2: anode, 1: cathode}, group, pcb)
+def LED(value, anode, cathode, group, pcb, fp=LED0805):
+    P(ref("D"), "Device:LED", value, fp, {2: anode, 1: cathode}, group, pcb)
 
 
 # ---------------------------------------------------------------------------
@@ -180,13 +182,13 @@ for name in ("IO4", "IO8", "IO3", "IO9", "IO10"):
     x, y = dk_pin(name)
     R("10k", GPIO_NET[name], "GND", G, (x + 3.6, y, 0))
 
-# Enable: a buffer for each drive, so that none has more than one drive's input to supply, and
-# one for the parallel port
+# Enable: a buffer for each drive, so that none has more than one drive's input to supply, one
+# for the parallel port and one for the lamp
 G = "Enable"
 P("U7", "74xx:74AHCT541", "74AHCT541", SOIC20W, {
     1: "GND", 19: "GND", 20: "+5V", 10: "GND",
-    2: "ENABLE", 3: "ENABLE", 4: "ENABLE", 5: "ENABLE", 6: "ENABLE", 7: "ENABLE", 8: "ENABLE", 9: "GND",
-    18: "X_EN", 17: "Y_EN", 16: "Z_EN", 15: "A_EN", 14: "B_EN", 13: "C_EN", 12: "EN_5V",
+    2: "ENABLE", 3: "ENABLE", 4: "ENABLE", 5: "ENABLE", 6: "ENABLE", 7: "ENABLE", 8: "ENABLE", 9: "ENABLE",
+    18: "X_EN", 17: "Y_EN", 16: "Z_EN", 15: "A_EN", 14: "B_EN", 13: "C_EN", 12: "EN_5V", 11: "LAMP_EN",
 }, G, (112.0, 20.4, 90))
 C("100n", "+5V", "GND", G, (103.9, 18.0, 90))
 
@@ -203,7 +205,7 @@ for i, (pin, six, four) in enumerate(SELECT):
     P("JP%d" % (2 + i), "Jumper:Jumper_3_Bridged12", "3-pin header, jumper", HEADER3, {2: pin, 1: six, 3: four}, G,
       (JUMPERS[0] + JUMPER_PITCH * i, JUMPERS[1], 0))
     R("10k", six, "GND", G, (125.2 + 2.54 * i, 26.6, 270))
-LEGENDS.append((["JP%d" % (2 + i) for i in range(len(SELECT))], (JUMPERS[0] + 38.2, JUMPERS[1] + 2.5)))
+LEGENDS.append((["JP%d" % (2 + i) for i in range(len(SELECT))], (JUMPERS[0] - 2.6, JUMPERS[1] + 2.54)))
 
 # ---------------------------------------------------------------------------
 # Inputs: seven opto-couplers.  A switch or an NPN sensor between the terminal
@@ -394,6 +396,43 @@ for i, d in enumerate((13, 12, 11, 10, 15)):            # (the header's pins fro
 LEGENDS.append(([p["ref"] for p in PARTS if p["group"].startswith("Parallel port") and p["ref"].rstrip("0123456789") in "CDQR"],
                 (LPT_X + 0.6, LPT_RY - 1.8)))
 
+# ---------------------------------------------------------------------------
+# Lamps: one on the step and one on the direction output of each drive, one on
+# the enable signal and one on the charge pump, together beside the jumpers.
+# Each is on a 5 V output of a buffer, none on a pin of the ESP32; the enable
+# lamp has the enable buffer's last gate to itself, so it loads no drive.
+#
+# A step pulse is a few microseconds long, so a step lamp is lit for a small
+# part of the time: it glows with the speed of the axis and cannot be seen at a
+# crawl.  It is the green LED (the most light for the current) on the lowest
+# resistor the output should be asked to feed beside a drive: 470 ohm.
+#
+# A row for each axis: step lamp, its resistor, room for the two signals to
+# come up from the back of the board, the direction lamp's resistor, the lamp.
+# The twelve resistors in the rows are 0402, the only ones on the board: with
+# 0603 there is no room left between them for the signals.
+# ---------------------------------------------------------------------------
+G = "Lamps"
+LAMP_X, LAMP_Y, LAMP_PITCH = 126.655, 36.65, 1.96       # the X step lamp; the rows below it, as close as the LEDs go
+LAMP_DIR = 8.745                                        # the direction lamps, from the step lamps
+LAMP_ROWS = [round(LAMP_Y + LAMP_PITCH * i, 2) for i in range(6)]
+_first = len(PARTS)
+for axis, y in zip("XYZABC", LAMP_ROWS):                # (the lamps of a colour one after another: their numbers run on)
+    LED("green", "%s_STEP_A" % axis, "GND", G, (LAMP_X, y, 0), LED0805_BARE)
+EXTRA_X = round(LAMP_X - 7.0, 3)                        # enable and charge pump: left of the last two rows
+LED("green", "LAMP_EN_A", "GND", "Enable", (EXTRA_X, LAMP_ROWS[4], 180), LED0805_BARE)
+LED("green", "CP_A", "GND", "Spindle speed", (EXTRA_X, LAMP_ROWS[5], 180), LED0805_BARE)
+for axis, y in zip("XYZABC", LAMP_ROWS):
+    LED("yellow", "%s_DIR_A" % axis, "GND", G, (round(LAMP_X + LAMP_DIR, 3), y, 180), LED0805_BARE)
+for axis, y in zip("XYZABC", LAMP_ROWS):
+    R("470R", "%s_STEP_A" % axis, "%s_STEP" % axis, G, (round(LAMP_X + 2.7, 3), y, 0), R0402)
+for axis, y in zip("XYZABC", LAMP_ROWS):
+    R("1k", "%s_DIR" % axis, "%s_DIR_A" % axis, G, (round(LAMP_X + LAMP_DIR - 2.7, 3), y, 0), R0402)
+R("1k", "LAMP_EN", "LAMP_EN_A", "Enable", (round(EXTRA_X - 3.23, 3), LAMP_ROWS[4], 0))
+R("1k", "CP_O", "CP_A", "Spindle speed", (round(EXTRA_X - 3.23, 3), LAMP_ROWS[5], 0))
+LAMP_PARTS = [p["ref"] for p in PARTS[_first:]]
+LEGENDS.append((LAMP_PARTS, (JUMPERS[0] + 28.0, JUMPERS[1] - 11.5)))
+
 G = "Mechanical"
 for i, (x, y) in enumerate([(4.5, 4.5), (BOARD_W - 4.5, 4.5), (4.5, BOARD_H - 4.5), (BOARD_W - 4.5, BOARD_H - 4.5)]):
     P("H%d" % (i + 1), "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {}, G, (x, y, 0))
@@ -402,12 +441,14 @@ for i, (x, y) in enumerate([(4.5, 4.5), (BOARD_W - 4.5, 4.5), (4.5, BOARD_H - 4.
 # JLCPCB's part number ("LCSC") for every surface-mounted part, for having the
 # boards assembled there.  A part of its basic library wherever it has one (no
 # loading fee); where it has none, the extended part with plenty in stock.
-# Every one was in stock on 2026-11-29: gen/jlc_stock.py asks again.  The
+# Every one was in stock on 2026-12-01: gen/jlc_stock.py asks again.  The
 # through-hole parts have none: sockets, plugs, relays, jumpers and the big
 # capacitor are fitted by hand.
 # ---------------------------------------------------------------------------
 LCSC = {                                                # (value, footprint): number
     ("100R", R0603): "C22775",
+    ("470R", R0402): "C25117",
+    ("1k", R0402): "C11702",
     ("1k", R0603): "C21190",
     ("2k2", R0603): "C4190",
     ("4k7", R0603): "C23162",
@@ -428,7 +469,9 @@ LCSC = {                                                # (value, footprint): nu
     ("BAT54S", SOT23): "C19726",                        # extended: BAT54SLT1G
     ("SMBJ28CA", "Diode_SMD:D_SMB"): "C115825",         # extended
     ("green", LED0805): "C2297",
+    ("green", LED0805_BARE): "C2297",
     ("yellow", LED0805): "C2296",
+    ("yellow", LED0805_BARE): "C2296",
     ("red", LED0805): "C84256",
     ("1.1A 33V", "Fuse:Fuse_1812_4532Metric"): "C70119",                # extended: mSMD110-33V
     ("6.8uH 2.7A", "Inductor_SMD:L_Sunlord_SWPA5040S"): "C36411",       # extended: SWPA5040S6R8MT
@@ -444,6 +487,18 @@ for _p in PARTS:                                        # a field of the symbol 
     if (_p["value"], _p["fp"]) in LCSC:
         _p["fields"]["LCSC"] = LCSC[(_p["value"], _p["fp"])]
 assert set(LCSC) <= {(_p["value"], _p["fp"]) for _p in PARTS}, sorted(set(LCSC) - {(_p["value"], _p["fp"]) for _p in PARTS})
+
+# Four layers of copper.  The tracks are on the two outside ones; the two inside are 0 V planes
+# with nothing else on them, and 0 V is poured round the tracks on both outsides as well.  Every
+# via and every through-hole pin of 0 V reaches the planes, so 0 V does not depend on what the
+# tracks leave of the outside layers.  (As a two-layer board the back was the 0 V plane and
+# carried tracks too, and the tracks to the lamps cut it into pieces.)
+LAYERS = 4
+
+# The front of the board under the relays and their terminals: no copper pour there.  Corners as
+# drawn in KiCad, by hand.  The two planes inside keep out of the same area (its outline squared
+# up); the 0 V pour of the back stays, as it was.
+RELAY_NO_POUR = [(146.0, 14.2), (181.8, 13.8), (181.6, 68.4), (143.4, 68.0), (143.2, 14.2), (146.2, 14.2)]
 
 # Supply nets that need telling KiCad's rule check they are driven
 POWER_FLAGS = ["GND", "VIN", "+5V", "+3V3"]

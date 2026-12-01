@@ -1,4 +1,5 @@
-"""The project's own symbols and footprints: the sockets for the two plug-in modules.
+"""The project's own symbols and footprints: the sockets for the two plug-in modules, and the
+lamps' LED (KiCad's 0805 LED without its outline on the silkscreen).
 
 Dimensions of the ESP32-S3-DevKitC-1 are Espressif's (drawing DXF_ESP32-S3-DevKitC-1_V1.1_20220429):
 board 25.40 x 62.74 mm, two rows of 22 pins at 2.54 mm, the rows 22.86 mm apart, the last pin 8.00 mm
@@ -16,6 +17,9 @@ the socket's edge, against 6.4 here: the drawn outline only, no hole).
 import os
 
 import design
+from sexp import Q, dump, first, parse
+
+KICAD_FP = os.path.join(os.environ.get("KICAD_SHARE", r"C:\Program Files\KiCad\10.0\share\kicad"), "footprints")
 
 
 def _fp(name, descr, items):
@@ -87,6 +91,20 @@ def usr_es1_footprint():
     return _fp("USR-ES1_Socket", "Two 1x6 sockets, 20.32 mm apart, for a USR-ES1 / WIZ820io style W5500 module", it)
 
 
+def lamp_led_footprint():
+    """KiCad's own 0805 LED less the outline it draws on the silkscreen: the rows of lamps are
+    closer together than two of those outlines.  Pads, courtyard and the drawing of the part on
+    the assembly layer are KiCad's, untouched."""
+    lib, name = design.LED0805.split(":")
+    with open(os.path.join(KICAD_FP, lib + ".pretty", name + ".kicad_mod"), encoding="utf-8") as f:
+        tree = parse(f.read())
+    tree[1] = Q(design.LED0805_BARE.split(":")[1])
+    keep = [x for x in tree if not (isinstance(x, list) and x[0] in ("fp_line", "fp_poly", "fp_rect", "fp_circle")
+                                    and first(x, "layer")[1] == "F.SilkS")]
+    assert len(keep) < len(tree), "KiCad's LED footprint has no outline on the silkscreen any more"
+    return dump(keep) + "\n"
+
+
 def _symbol(name, ref, footprint, descr, left, right, width):
     """A box with the pins down its two sides: left/right are lists of (number, name)."""
     rows = max(len(left), len(right))
@@ -151,7 +169,8 @@ def symbol_library():
 def write(project_dir):
     pretty = os.path.join(project_dir, "tiggy.pretty")
     os.makedirs(pretty, exist_ok=True)
-    for name, text in (("ESP32-S3-DevKitC-1_Socket", devkit_footprint()), ("USR-ES1_Socket", usr_es1_footprint())):
+    for name, text in (("ESP32-S3-DevKitC-1_Socket", devkit_footprint()), ("USR-ES1_Socket", usr_es1_footprint()),
+                       (design.LED0805_BARE.split(":")[1], lamp_led_footprint())):
         with open(os.path.join(pretty, name + ".kicad_mod"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     with open(os.path.join(project_dir, "tiggy.kicad_sym"), "w", encoding="utf-8", newline="\n") as f:

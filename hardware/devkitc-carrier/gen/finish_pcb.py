@@ -4,15 +4,19 @@
     python.exe finish_pcb.py --tracks board.kicad_pcb unrouted.kicad_pcb routed.kicad_pcb
 
 The second form makes a routing of the tracks and vias of a finished board, for carrying on from
-a board whose tracks have been moved by hand in KiCad.
+a board whose tracks have been moved by hand in KiCad.  The design may have grown since: parts
+added, a pin joined to another net.  Every track that still fits is kept, a track that ends on a
+pin of another net now is left off, and the last line printed says what is left to route.
 
 The tracks and vias are taken from the routed board, everything else from the unrouted one, so a
 change that moves no pad and joins nothing differently (silkscreen, values, text, the schematic
-redrawn, nets renamed) does not need routing again.  If a pad has moved or the connections have
-changed the routing is refused.  The project file beside the unrouted board gives the net classes
-the pours keep clear by.
+redrawn, nets renamed) does not need routing again.  If a pad has moved or (in the first form) the
+connections have changed the routing is refused.  The project file beside the unrouted board gives
+the net classes the pours keep clear by.
 
-A patch of a pour that the tracks have cut off from the rest is joined to it with a via (stitch).
+The 0 V pour, on the back only while the board is routed, goes onto the front as well and, with
+four layers, onto the two inside as planes.  A patch of it on an outside layer that the tracks
+have cut off from the rest is joined to it with a via (stitch).
 """
 import fnmatch
 import math
@@ -48,8 +52,14 @@ def pads(board):
             for fp in board.GetFootprints() for p in fp.Pads()}
 
 
-LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
+OUTER = (pcbnew.F_Cu, pcbnew.B_Cu)                      # where the tracks and the surface-mounted pads are
+COPPER = (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu)
 MM = pcbnew.FromMM
+
+
+def on(zone):
+    """The copper layers a pour is on, the front first."""
+    return [layer for layer in COPPER if zone.IsOnLayer(layer)]
 
 
 def uid(item):
@@ -86,16 +96,17 @@ def inside(polys, piece, x, y, r):
 def stitch(board):
     """Joins what the tracks have cut off from the rest of a pour.
 
-    The router takes every pad of the pour's net that it has given a via as connected, but the
-    tracks of other nets can ring a patch of the pour, and the pads on that patch are then joined to
-    each other and to nothing else.  Where the patch lies over (or under) the rest of the pour on
-    the other side of the board, one via through both joins them.  Returns where vias were added;
-    stops the build if a patch cannot be joined."""
+    The router takes every pad of the pour's net that it has given a via as connected, and with a
+    plane inside the board it is.  What can still be cut off is a patch of the pour on an outside
+    layer that the tracks of other nets ring, with surface-mounted pads on it and no via: one via
+    through the patch joins it, at a place where the rest of the pour is on another layer and no
+    layer has other copper in the way (so it is within the pour on every layer).  Returns where
+    vias were added; stops the build if a patch cannot be joined."""
     added = []
     for z in board.Zones():
         if z.GetIsRuleArea():
             continue
-        code, net = z.GetNetCode(), z.GetNetname()
+        code, net, layers = z.GetNetCode(), z.GetNetname(), on(z)
         via_d, drill = next((via, hole) for name, width, gap, via, hole, patterns in reversed(design.NETCLASSES)
                             if not patterns or any(fnmatch.fnmatchcase(net, p) for p in patterns))
         for _ in range(50):
@@ -105,32 +116,37 @@ def stitch(board):
                 break
             main, cut = found[0], found[1]
             # surface-mounted pads and vias lie within the copper of the pour they are part of
-            at = {(name, layer): [] for name in ("main", "cut") for layer in LAYERS}
+            at = {(name, layer): [] for name in ("main", "cut") for layer in layers}
             for name, group in (("main", main), ("cut", cut)):
                 for p in (pads[i] for i in group & set(pads)):
-                    for layer in LAYERS:
+                    for layer in layers:
                         if p.IsOnLayer(layer) and not p.HasHole():
                             at[(name, layer)].append(p.GetPosition())
             for t in board.GetTracks():
                 if t.GetNetCode() == code and t.Type() == pcbnew.PCB_VIA_T:
                     name = "main" if uid(t) in main else "cut" if uid(t) in cut else None
-                    for layer in LAYERS if name else ():
+                    for layer in layers if name else ():
                         at[(name, layer)].append(t.GetPosition())
-            fills = {layer: z.GetFilledPolysList(layer) for layer in LAYERS}
+            fills = {layer: z.GetFilledPolysList(layer) for layer in layers}
             pieces = {key: {i for i in range(fills[key[1]].OutlineCount()) for q in points if fills[key[1]].Contains(q, i)}
                       for key, points in at.items()}
             keep_off = [(p.GetPosition(), p.GetBoundingRadius()) for fp in board.GetFootprints() for p in fp.Pads()]
             keep_off += [(t.GetPosition(), t.GetWidth(pcbnew.F_Cu) // 2) for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+
+            def joins(a, x, y, r):                      # a via here: on the rest of the pour somewhere, in the pour everywhere
+                rest = [b for b in layers if b != a]
+                return any(inside(fills[b], j, x, y, r) for b in rest for j in pieces[("main", b)]) and \
+                    all(any(inside(fills[b], j, x, y, r) for j in range(fills[b].OutlineCount())) for b in rest)
+
             spot = None
             for margin in (0.5, 0.3, 0.15):                 # copper to spare round the via: as much as there is
                 r = MM(via_d / 2 + margin)
-                for a, b in (LAYERS, LAYERS[::-1]):
+                for a in [layer for layer in OUTER if layer in layers]:
                     for i in sorted(pieces[("cut", a)]):
                         box = fills[a].Outline(i).BBox()
                         for y in range(box.GetTop(), box.GetBottom() + 1, MM(0.2)):
                             for x in range(box.GetLeft(), box.GetRight() + 1, MM(0.2)):
-                                if inside(fills[a], i, x, y, r) and \
-                                        any(inside(fills[b], j, x, y, r) for j in pieces[("main", b)]) and \
+                                if inside(fills[a], i, x, y, r) and joins(a, x, y, r) and \
                                         all(math.hypot(x - c.x, y - c.y) >= rad + MM(via_d / 2 + 0.25) for c, rad in keep_off):
                                     spot = spot or (x, y)
                             if spot:
@@ -160,11 +176,12 @@ def stitch(board):
 
 
 def ground_vias(board):
-    """The vias design.py asks for through both 0 V planes (beside the regulator).  Each has to lie
-    in the copper of the pour on both sides, off every pad; the build stops if one does not."""
+    """The vias design.py asks for through the 0 V copper of every layer (beside the regulator).
+    Each has to lie in that copper on every layer it is on, off every pad; the build stops if one
+    does not."""
     z = next(z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "GND")
     via_d, drill = next((via, hole) for name, width, gap, via, hole, patterns in design.NETCLASSES if "GND" in patterns)
-    fills = {layer: z.GetFilledPolysList(layer) for layer in LAYERS}
+    fills = {layer: z.GetFilledPolysList(layer) for layer in on(z)}
     boxes = [p.GetBoundingBox() for fp in board.GetFootprints() for p in fp.Pads()]
     r = MM(via_d / 2 + 0.15)
     there = {(t.GetPosition().x, t.GetPosition().y) for t in board.GetTracks()
@@ -174,11 +191,11 @@ def ground_vias(board):
         px, py = MM(OX + x), MM(OY + y)
         if (px, py) in there:                           # the routing came from a finished board: it has it already
             continue
-        in_pour = all(any(inside(fills[layer], i, px, py, r) for i in range(fills[layer].OutlineCount())) for layer in LAYERS)
+        in_pour = all(any(inside(fills[layer], i, px, py, r) for i in range(fills[layer].OutlineCount())) for layer in fills)
         on_pad = any(b.GetLeft() - r < px < b.GetRight() + r and b.GetTop() - r < py < b.GetBottom() + r for b in boxes)
         if not in_pour or on_pad:
             sys.exit("no room for the 0 V via at %.1f, %.1f (%s): move it in design.py" %
-                     (x, y, "on a pad" if on_pad else "not in the pour on both sides"))
+                     (x, y, "on a pad" if on_pad else "not in the pour on every layer"))
         v = pcbnew.PCB_VIA(board)
         v.SetPosition(pcbnew.VECTOR2I(px, py))
         v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
@@ -191,17 +208,27 @@ def ground_vias(board):
     return added
 
 
-def copy_tracks(src, dst):
-    """The tracks and vias of one board put on another that has the same pads joined the same way.
-    Returns how many segments and vias, and how many nets have changed their names."""
+def copy_tracks(src, dst, grown=False):
+    """The tracks and vias of one board put on another that has the same pads joined the same way -
+    or, with grown, one that has more parts and has pins joined differently: a track that ends on
+    such a pin and is not of its net is left off.  Returns how many segments and vias, how many
+    nets have changed their names, how many pads are new and which pins are joined differently."""
     was, now = pads(src), pads(dst)
-    if set(was) != set(now):
+    new = set(now) - set(was)
+    if set(was) - set(now) or (new and not grown):
         sys.exit("pads have moved since the board was routed (%s ...): route it again" % (sorted(set(was) ^ set(now))[:2],))
-    name, back = {}, {}                                 # a net of the routed board -> what it is called now
+    votes = {}                                          # a net of the routed board -> what its pads are on now
     for pad in sorted(was):
-        if name.setdefault(was[pad], now[pad]) != now[pad] or back.setdefault(now[pad], was[pad]) != was[pad]:
-            sys.exit("the connections have changed since the board was routed (at %s pad %s): route it again" % pad[:2])
+        votes.setdefault(was[pad], {}).setdefault(now[pad], []).append(pad)
+    name, moved = {}, []                                # ... -> what it is called now: what most of its pads say
+    for old, to in votes.items():
+        name[old] = max(sorted(to), key=lambda n: len(to[n]))
+        moved += [pad for n in to if n != name[old] for pad in to[n]]
+    if not grown and (moved or len(set(name.values())) != len(name)):
+        pad = sorted(moved or was)[0]
+        sys.exit("the connections have changed since the board was routed (at %s pad %s): route it again" % pad[:2])
     renamed = sum(1 for a, b in name.items() if a != b)
+
     assert not list(dst.GetTracks()), "the unrouted board has tracks"
     segs = vias = 0
     for t in src.GetTracks():
@@ -226,32 +253,46 @@ def copy_tracks(src, dst):
             s.SetNet(net)
             dst.Add(s)
             segs += 1
-    return segs, vias, renamed
+    at = {(fp.GetReference(), p.GetNumber(), p.GetPosition().x, p.GetPosition().y): p for fp in dst.GetFootprints() for p in fp.Pads()}
+    off = 0
+    for pad in (at[key] for key in moved):              # what ended on a pin that is on another net now
+        for t in list(dst.GetTracks()):
+            via = t.Type() == pcbnew.PCB_VIA_T
+            if t.GetNetCode() != pad.GetNetCode() and (via or pad.IsOnLayer(t.GetLayer())) and \
+                    any(pad.HitTest(q) for q in ([t.GetPosition()] if via else [t.GetStart(), t.GetEnd()])):
+                dst.Remove(t)
+                off += 1
+    return segs, vias, renamed, len(new), sorted("%s pad %s" % key[:2] for key in moved), off
 
 
 def tracks(board, unrouted, out):
     """A routing made of the tracks and vias of a finished board."""
     dst = pcbnew.LoadBoard(unrouted)
-    segs, vias, renamed = copy_tracks(pcbnew.LoadBoard(board), dst)
+    segs, vias, renamed, new, moved, off = copy_tracks(pcbnew.LoadBoard(board), dst, grown=True)
     pcbnew.SaveBoard(out, dst, True)
-    print("%d track segments and %d vias taken from the board as it stands" % (segs, vias))
+    todo = []
+    if new:
+        todo.append("%d pads of new parts" % new)
+    if moved:
+        todo.append("%s joined differently now (%d track%s that ended there left off)" % (", ".join(moved), off, "" if off == 1 else "s"))
+    print("%d tracks and vias taken from the board as it stands%s" % (segs + vias - off, "; to route: " + ", ".join(todo) if todo else ""))
 
 
 def main(routed, unrouted, out):
     dst = pcbnew.LoadBoard(unrouted)
-    segs, vias, renamed = copy_tracks(pcbnew.LoadBoard(routed), dst)
-    for z in dst.Zones():                               # the 0 V plane was on the back only for routing
-        if not z.GetIsRuleArea():
-            both = pcbnew.LSET()
-            both.AddLayer(pcbnew.F_Cu)
-            both.AddLayer(pcbnew.B_Cu)
-            z.SetLayerSet(both)
+    segs, vias, renamed = copy_tracks(pcbnew.LoadBoard(routed), dst)[:3]
+    for z in dst.Zones():                               # 0 V was on the back only for routing: now both outsides
+        if not z.GetIsRuleArea():                       # and, with four layers, the two planes inside
+            layers = pcbnew.LSET()
+            for layer in COPPER if dst.GetCopperLayerCount() > 2 else OUTER:
+                layers.AddLayer(layer)
+            z.SetLayerSet(layers)
     pcbnew.ZONE_FILLER(dst).Fill(dst.Zones())
     more = ground_vias(dst)
     joined = stitch(dst)
     pcbnew.SaveBoard(out, dst, True)                    # True: leave the project file alone
     print("net classes: " + classes(dst))
-    print("%d track segments, %d vias and %d more through the 0 V planes%s; pours filled" %
+    print("%d track segments, %d vias and %d more through the 0 V copper%s; pours filled" %
           (segs, vias, more, ", %d nets renamed" % renamed if renamed else ""))
     if joined:
         print("pour cut by tracks, joined with a via: " + "; ".join(joined))

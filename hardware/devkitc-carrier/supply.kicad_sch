@@ -2363,11 +2363,11 @@
 			)
 		)
 	)
-	(text "0 V: one plane, both sides of the board."
+	(text "0 V: two planes inside the board, and poured round the tracks on both sides."
 		(exclude_from_sim no)
 		(at 76.2 163.83 0)
 		(effects (font (size 1.27 1.27)) (justify left bottom))
-		(uuid "c80a5105-b64a-5ac6-8e08-23fbe8d0b166")
+		(uuid "f5c9496f-2510-510b-9a8e-fb136b1a7100")
 	)
 	(text "Supply"
 		(exclude_from_sim no)

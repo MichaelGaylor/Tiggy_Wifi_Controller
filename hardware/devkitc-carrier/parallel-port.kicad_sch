@@ -1165,7 +1165,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "2fbabacc-9605-56df-bc8d-3fed77b0f2ea")
-		(property "Reference" "#PWR1101" (at 101.6 39.37 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1201" (at 101.6 39.37 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND" (at 101.6 43.27 0) (hide yes) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 101.6 39.37 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 101.6 39.37 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -1174,7 +1174,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/c7687474-fc1d-57a1-9157-4f10703e81cc"
-					(reference "#PWR1101")
+					(reference "#PWR1201")
 					(unit 1)
 				)
 			)
@@ -1310,7 +1310,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8820a237-74a0-5c7b-8d02-9f352c583c93")
-		(property "Reference" "#PWR1102" (at 101.6 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1202" (at 101.6 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND" (at 101.6 142.33 0) (hide yes) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 101.6 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 101.6 138.43 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -1319,7 +1319,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/c7687474-fc1d-57a1-9157-4f10703e81cc"
-					(reference "#PWR1102")
+					(reference "#PWR1202")
 					(unit 1)
 				)
 			)
@@ -1466,7 +1466,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "dfaabcbe-2999-5240-a21e-51f774492871")
-		(property "Reference" "#PWR1103" (at 193.04 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
+		(property "Reference" "#PWR1203" (at 193.04 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Value" "GND" (at 193.04 77.56 0) (hide yes) (effects (font (size 1.1 1.1))))
 		(property "Footprint" "" (at 193.04 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
 		(property "Datasheet" "" (at 193.04 73.66 0) (hide yes) (effects (font (size 1.27 1.27))))
@@ -1475,7 +1475,7 @@
 		(instances
 			(project "tiggy-devkitc-carrier"
 				(path "/89bf425d-c224-58f0-ab76-f03393246ef6/c7687474-fc1d-57a1-9157-4f10703e81cc"
-					(reference "#PWR1103")
+					(reference "#PWR1203")
 					(unit 1)
 				)
 			)

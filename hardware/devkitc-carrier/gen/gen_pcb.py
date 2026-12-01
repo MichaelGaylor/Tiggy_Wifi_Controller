@@ -73,15 +73,16 @@ def ranges(refs):
     return ", ".join(out)
 
 
-def text(board, s, x, y, size=0.8, rot=0, h=None, layer=pcbnew.F_SilkS):
+def text(board, s, x, y, size=0.8, rot=0, h=None, layer=pcbnew.F_SilkS, bold=False, v=None):
     t = pcbnew.PCB_TEXT(board)
     t.SetText(s)
     t.SetLayer(layer)
     t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+    t.SetBold(bold)
     t.SetTextThickness(mm(size * 0.15))
     t.SetTextAngleDegrees(rot)
     t.SetHorizJustify(h if h is not None else pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
+    t.SetVertJustify(v if v is not None else pcbnew.GR_TEXT_V_ALIGN_CENTER)
     t.SetPosition(pt(x, y))
     board.Add(t)
     return t
@@ -108,7 +109,7 @@ def main(netlist, out):
     assert set(comps) == set(by_ref), sorted(set(comps) ^ set(by_ref))
 
     board = pcbnew.BOARD()
-    board.GetDesignSettings().SetCopperLayerCount(2)
+    board.SetCopperLayerCount(design.LAYERS)
     tb = board.GetTitleBlock()
     tb.SetTitle("Tiggy DevKitC carrier")
     tb.SetRevision(design.REV)
@@ -183,9 +184,11 @@ def main(netlist, out):
     e.SetWidth(mm(0.1))
     board.Add(e)
 
-    # 0 V: a plane on the back.  (For routing it is on the back only, so that the router gives every
-    # surface-mounted 0 V pad its own via to it; finish_pcb.py then pours the front as well.)
+    # 0 V.  For routing it is a pour on the back only: the router works on the two outside layers,
+    # and seeing the pour there it gives every surface-mounted 0 V pad a via.  finish_pcb.py then
+    # puts it on the front and on the layers inside as well.
     w, h = design.BOARD_W, design.BOARD_H
+    inner = [pcbnew.In1_Cu, pcbnew.In2_Cu][:design.LAYERS - 2]
     z = zone(board, [(0.4, 0.4), (w - 0.4, 0.4), (w - 0.4, h - 0.4), (0.4, h - 0.4)], [pcbnew.B_Cu])
     z.SetNet(nets["GND"])
     z.SetZoneName("0V")
@@ -196,10 +199,10 @@ def main(netlist, out):
     z.SetThermalReliefSpokeWidth(mm(0.5))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
 
-    # no copper pour below the DevKitC's aerial
+    # no copper below the DevKitC's aerial, on any layer
     ax, ay = design.DK_X, design.DK_Y
     k = zone(board, [(ax + 1.4, ay - 8.4), (ax + 21.5, ay - 8.4), (ax + 21.5, ay - 1.6), (ax + 1.4, ay - 1.6)],
-             [pcbnew.F_Cu, pcbnew.B_Cu])
+             [pcbnew.F_Cu, pcbnew.B_Cu] + inner)
     k.SetIsRuleArea(True)
     k.SetZoneName("aerial")
     k.SetDoNotAllowZoneFills(True)
@@ -207,6 +210,20 @@ def main(netlist, out):
     k.SetDoNotAllowVias(False)
     k.SetDoNotAllowPads(False)
     k.SetDoNotAllowFootprints(False)
+
+    # no copper pour on the front under the relays and their terminals (drawn in KiCad, by hand),
+    # and no plane inside
+    xs, ys = [x for x, y in design.RELAY_NO_POUR], [y for x, y in design.RELAY_NO_POUR]
+    square = [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
+    for corners, layers, name in [(design.RELAY_NO_POUR, [pcbnew.F_Cu], "")] + [(square, inner, "relays")] * bool(inner):
+        k = zone(board, corners, layers)
+        k.SetIsRuleArea(True)
+        k.SetZoneName(name)
+        k.SetDoNotAllowZoneFills(True)
+        k.SetDoNotAllowTracks(False)
+        k.SetDoNotAllowVias(False)
+        k.SetDoNotAllowPads(False)
+        k.SetDoNotAllowFootprints(False)
 
     left, right = pcbnew.GR_TEXT_H_ALIGN_LEFT, pcbnew.GR_TEXT_H_ALIGN_RIGHT
     # parts too close together for their values to be written beside them: a list on the drawing's second page
@@ -240,21 +257,23 @@ def main(netlist, out):
     text(board, "6 AXES", jx - 2.6, jy, size=0.9, h=right)
     text(board, "4 AXES + RELAYS", jx - 2.6, jy + 5.08, size=0.9, h=right)
     text(board, "B, C DRIVES OR RELAYS", jx + across / 2.0, jy - 3.3, size=0.8)
-    text(board, "all four the same way", jx + across / 2.0, jy + 8.3, size=0.7)
+    text(board, "Set all four the same way", jx + across / 2.0, jy + 8.3, size=0.7)
     text(board, "LIMITS", 11.0, 27.9, size=1.0, h=left)
     text(board, "INPUTS", 11.0, 54.5, size=1.0, h=left)
-    text(board, "Tiggy DevKitC carrier", 74.4, 60.0, size=1.4, h=left)
-    text(board, "rev %s" % design.REV, 74.4, 62.6, size=1.1, h=left)
-    text(board, "relay contacts: 30 V max", 74.4, 65.0, size=0.9, h=left)
+    text(board, "Tiggy Engineering\n6 Axis Controller", 12.6, 88.4, size=2.0, h=left, bold=True, v=pcbnew.GR_TEXT_V_ALIGN_BOTTOM)
+    text(board, "Rev %s" % design.REV, 13.0, 90.0, size=1.1, h=left)
     text(board, "PARALLEL PORT", design.LPT_X + 28.6, design.LPT_Y - 7.2, size=0.9)
+    # the lamps: the axis beside each row, what the two columns are below them
+    lx, rows = design.LAMP_X, design.LAMP_ROWS
+    for axis, y in zip("XYZABC", rows):
+        text(board, axis, lx - 2.45, y, size=0.8)
+    text(board, "STEP", lx, rows[-1] + 1.85, size=0.8)
+    text(board, "DIR", lx + design.LAMP_DIR, rows[-1] + 1.85, size=0.8)
+    text(board, "EN", design.EXTRA_X - 4.8, rows[4], size=0.8, h=right)
+    text(board, "CP", design.EXTRA_X - 4.8, rows[5], size=0.8, h=right)
 
     # the assembly drawing: a page of references and a page of values
     w, h = design.BOARD_W, design.BOARD_H
-    # (one below the other, so that they can both be read with both layers shown in KiCad)
-    text(board, "Assembly, page 1 of 2: the reference of each part (its value is on page 2)", 0, h + 2.2, size=1.2, h=left,
-         layer=annotate.REFS)
-    text(board, "Assembly, page 2 of 2: the value of each part (its reference is on page 1)", 0, h + 5.0, size=1.2, h=left,
-         layer=annotate.VALUES)
     cramped = annotate.place(board, (OX, OY, OX + w, OY + h), listed=packed, fixed=[r for r in comps if r.startswith("A")])
     if cramped:
         print("assembly drawing, no room beside the part (written small, inside its outline): "

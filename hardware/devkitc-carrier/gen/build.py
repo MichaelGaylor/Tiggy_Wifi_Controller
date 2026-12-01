@@ -6,16 +6,19 @@ Generates the whole KiCad project from design.py and checks it with KiCad's own 
 
 Steps: project library -> schematic (one page per function, drawn by gen_sch.py) -> electrical
 rule check -> netlist, compared pin for pin with design.py -> board with the parts placed ->
-autorouting (Tracklayer, https://github.com/MichaelGaylor/Tracklayer) -> copper pours, a patch
-that the tracks have cut off joined to the rest with a via -> assembly drawing (a page of
-references, a page of values) -> design rule check with the schematic compared against the board.  Reports land in build/; a fault found by a check ends the build.
+autorouting on the two outside layers (Tracklayer, https://github.com/MichaelGaylor/Tracklayer) ->
+0 V planes on the two layers inside and 0 V poured round the tracks outside, a patch of that
+pour which the tracks have cut off joined to the rest with a via -> assembly drawing (a page of
+references, a page of values) -> design rule check with the schematic compared against the
+board.  Reports land in build/; a fault found by a check ends the build.
 
 Where the router has left a net unconnected, reroute.py routes it and its neighbours again
 without redoing the rest.
 
 Needs KiCad 10 (kicad-cli and the Python that comes with it) and, for routing, Tracklayer with
 numpy.  Hand edits to the .kicad_sch / .kicad_pcb are overwritten: change design.py.  The one
-exception is tracks moved by hand in KiCad, which --tracks-from-board carries over.
+exception is tracks moved by hand in KiCad, which --tracks-from-board carries over - also when
+design.py has gained parts since: the tracks that are there stay and only what is new is routed.
 """
 import argparse
 import os
@@ -28,7 +31,7 @@ PROJECT = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import design  # noqa: E402
 
-ROUTE_ARGS = "--engine grid --pitch 0.1 --no-fanout --layer-cost B.Cu=1.5"
+ROUTE_ARGS = "--engine grid --pitch 0.1 --no-fanout --layers F.Cu,B.Cu --layer-cost B.Cu=1.5"   # (the planes inside are left whole)
 
 
 def find_kicad():
@@ -60,7 +63,8 @@ def main():
                     help="use the routing of the last build again (refused if a pad has moved or the connections have changed)")
     ap.add_argument("--tracks-from-board", action="store_true",
                     help="use the tracks of the board as it stands in the project, for when tracks have been moved by hand "
-                         "in KiCad or there is no build/ (refused like --keep-routing)")
+                         "in KiCad or there is no build/; parts added since are routed, the tracks that are there stay "
+                         "(refused if a pad has moved)")
     ap.add_argument("--tracklayer", default=os.environ.get("TRACKLAYER", ""), help="Tracklayer's source directory, if it is not installed")
     ap.add_argument("--route-args", default=ROUTE_ARGS,
                     help="options for Tracklayer (default: %(default)s - its grid engine routes this board in a little over an hour)")
@@ -104,10 +108,15 @@ def main():
     if args.tracks_from_board:
         if not os.path.isfile(pcb):
             sys.exit("there is no board to take the tracks from")
-        before = os.path.join(build, "board-before.kicad_pcb")
+        before, kept = os.path.join(build, "board-before.kicad_pcb"), os.path.join(build, "board-tracks.kicad_pcb")
         shutil.copyfile(pcb, before)
-        out = run([kipy, os.path.join(HERE, "finish_pcb.py"), "--tracks", before, unrouted, routed])
-        print("routing:", [line for line in out.splitlines() if "taken from the board" in line][-1])
+        out = run([kipy, os.path.join(HERE, "finish_pcb.py"), "--tracks", before, unrouted, kept])
+        line = [line for line in out.splitlines() if "taken from the board" in line][-1]
+        print("routing:", line)
+        if "to route" in line:
+            route(args, kept, routed, build, "routing what is new (the tracks that are there stay)")
+        else:
+            shutil.copyfile(kept, routed)
     elif args.keep_routing and os.path.isfile(routed):
         print("routing: kept from the last build")
     else:
@@ -139,15 +148,16 @@ def main():
     return 0
 
 
-def route(args, unrouted, routed, build):
-    print("routing (this takes a little over an hour)")
+def route(args, unrouted, routed, build, what="routing (this takes a little over an hour)"):
+    print(what)
     env = dict(os.environ)
     if args.tracklayer:
         env["PYTHONPATH"] = args.tracklayer + os.pathsep + env.get("PYTHONPATH", "")
     if os.path.exists(routed):
         os.remove(routed)
-    r = subprocess.run([sys.executable, "-m", "tracklayer", unrouted, "-o", routed, "--svg",
-                        os.path.join(build, "routed.svg")] + args.route_args.split(),
+    r = subprocess.run([sys.executable, "-m", "tracklayer", unrouted, "-o", routed, "--pro",
+                        os.path.join(build, "unrouted.kicad_pro"), "--svg", os.path.join(build, "routed.svg")]
+                       + args.route_args.split(),
                        cwd=PROJECT, env=env, capture_output=True, text=True)
     out = r.stdout + r.stderr
     if not os.path.isfile(routed):                      # (it also ends with an error when a net is left unrouted)
