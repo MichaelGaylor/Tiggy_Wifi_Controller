@@ -49,6 +49,7 @@ static struct {
     /* outputs */
     mc_outputs_t out;
     double   duty;
+    uint16_t laser;                 /* what the step engine last asked of the laser */
     bool     drivers;
     bool     io_module;
     int      encoder_ppr;
@@ -95,6 +96,12 @@ static struct {
 #define TRACE_MAX   200000
 static struct { double t, turns; int32_t pos; } s_trace[TRACE_MAX];
 static int s_trace_n = 0, s_trace_axis = -1;
+
+/* Every change of the laser's power, with where the axes stood at that moment */
+#define LASER_TRACE_MAX 100000
+static struct { double t; uint16_t power; int32_t pos[AXES]; } s_laser[LASER_TRACE_MAX];
+static int s_laser_n = 0;
+static bool s_laser_on = false;
 
 /* Fitted by a test (fws_fit); lines 0: the encoder is as the settings say */
 static struct { int lines; bool index, b_open, was_wired; } s_fit;
@@ -197,6 +204,40 @@ static void spin_sensor(int mode, int ppr, int index)
 }
 
 void pc_set_dir(int axis, bool negative) { m.dir_neg[axis] = negative; }
+
+static uint32_t cfg_u(uint16_t key);
+
+/* The spindle output's duty as the pin would show it: a laser's power is the
+ * step engine's to say, a spindle's the host's. */
+static void duty_follow(void)
+{
+    uint32_t max_rpm = cfg_u(WCNC_CFG_SPINDLE_MAX_RPM);
+    if (!max_rpm) max_rpm = 1;
+    if (m.out.laser) {
+        m.duty = (double)m.laser / (double)WCNC_LASER_FULL;
+    } else if (!m.out.spindle) {
+        m.duty = 0.0;
+    } else if (cfg_u(WCNC_CFG_SPINDLE_PWM_ENABLE)) {
+        double duty = (double)m.out.rpm / (double)max_rpm;
+        double floor_ = cfg_u(WCNC_CFG_SPINDLE_MIN_DUTY) / 100.0;
+        if (duty > 1.0) duty = 1.0;
+        m.duty = duty < floor_ ? floor_ : duty;
+    } else {
+        m.duty = 1.0;
+    }
+}
+
+void pc_laser(uint16_t power)
+{
+    m.laser = power;
+    duty_follow();
+    if (s_laser_on && s_laser_n < LASER_TRACE_MAX) {
+        s_laser[s_laser_n].t = (double)pc_now_us;
+        s_laser[s_laser_n].power = power;
+        for (int i = 0; i < AXES; i++) s_laser[s_laser_n].pos[i] = (int32_t)m.phys[i];
+        s_laser_n++;
+    }
+}
 
 void pc_step(uint8_t mask)
 {
@@ -429,18 +470,7 @@ static void links_follow(void)
 void mc_hal_apply_outputs(const mc_outputs_t *out)
 {
     m.out = *out;
-    uint32_t max_rpm = cfg_u(WCNC_CFG_SPINDLE_MAX_RPM);
-    if (!max_rpm) max_rpm = 1;
-    if (!out->spindle) {
-        m.duty = 0.0;
-    } else if (cfg_u(WCNC_CFG_SPINDLE_PWM_ENABLE)) {
-        double duty = (double)out->rpm / (double)max_rpm;
-        double floor_ = cfg_u(WCNC_CFG_SPINDLE_MIN_DUTY) / 100.0;
-        if (duty > 1.0) duty = 1.0;
-        m.duty = duty < floor_ ? floor_ : duty;
-    } else {
-        m.duty = 1.0;
-    }
+    duty_follow();
     links_follow();
 }
 
@@ -564,6 +594,8 @@ EXPORT void fws_init(int io_module, int encoder_ppr, uint32_t fw_version)
     sp.rnd = 12345u;
     s_trace_n = 0;
     s_trace_axis = -1;
+    s_laser_n = 0;
+    s_laser_on = false;
     s_restart_wanted = s_restart_pending = false;
     s_boot_us = pc_now_us;
     s_sensor_wired = encoder_ppr > 0;
@@ -684,6 +716,25 @@ EXPORT int fws_trace_read(double *t, double *turns, int32_t *pos, int max)
         t[i] = s_trace[i].t;
         turns[i] = s_trace[i].turns;
         pos[i] = s_trace[i].pos;
+    }
+    return n;
+}
+
+/* Record every change of the laser's power (on 0: stop), from now. */
+EXPORT void fws_laser_trace(int on)
+{
+    s_laser_on = on != 0;
+    s_laser_n = 0;
+}
+
+/* pos: AXES values for each change, the steps each axis had made */
+EXPORT int fws_laser_read(double *t, int32_t *power, int32_t *pos, int max)
+{
+    int n = s_laser_n < max ? s_laser_n : max;
+    for (int i = 0; i < n; i++) {
+        t[i] = s_laser[i].t;
+        power[i] = s_laser[i].power;
+        for (int k = 0; k < AXES; k++) pos[i * AXES + k] = s_laser[i].pos[k];
     }
     return n;
 }
@@ -877,6 +928,8 @@ typedef struct {
     double   spindle_turns, spindle_rpm;    /* the true spindle */
     uint32_t tracked_rpm_milli;     /* ...and what the firmware makes of it */
     uint32_t index_count;
+    int32_t  laser_mode;            /* the spindle output is driving a laser */
+    int32_t  laser;                 /* ...which is asked for this, 0..65535 */
 } fws_info_t;
 
 EXPORT void fws_get(fws_info_t *o)
@@ -903,6 +956,8 @@ EXPORT void fws_get(fws_info_t *o)
     o->spindle_rpm = sp.rate * 60.0e6;
     o->tracked_rpm_milli = spt_rpm_milli();
     o->index_count = spt_index_count();
+    o->laser_mode = m.out.laser;
+    o->laser = se_laser();
 }
 
 EXPORT void fws_clear_stats(void)

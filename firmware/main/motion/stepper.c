@@ -19,6 +19,7 @@
 #include "../pin_config.h"
 #include "../pin_layout.h"
 #include "../persist/nvs_config.h"
+#include "../io/gpio_control.h"
 
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -57,6 +58,10 @@ static bool IRAM_ATTR on_alarm(gptimer_handle_t timer, const gptimer_alarm_event
 {
     (void)timer; (void)edata; (void)ctx;
     se_isr();
+    if (se_port.laser_changed) {            /* the laser's power changed with the motion */
+        se_port.laser_changed = 0;
+        return gpio_control_laser_wake_from_isr();
+    }
     return false;
 }
 

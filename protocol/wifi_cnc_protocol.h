@@ -36,6 +36,12 @@
  *            screw cutting on a lathe: a device with a spindle sensor
  *            advertises WCNC_CAP_SPINDLE_SYNC and plays such segments by the
  *            angle the spindle has turned through instead of by the clock.
+ *   1.3  Laser power carried by the motion (WCNC_IO_FLAG_LASER): each timed
+ *        segment says what the laser is to give while it is played, so the
+ *        beam comes on with the move and never before it, and is off the
+ *        moment nothing is moving.  Optional and wire-compatible like the
+ *        rest: a host asks for it in its IO_CONTROL packets, and may do so
+ *        when the device's firmware is 1.3.0 or newer.
  */
 
 #ifndef WIFI_CNC_PROTOCOL_H
@@ -73,7 +79,7 @@ extern "C" {
 #define WCNC_MAKE_VERSION(maj, min, pat) \
     (((uint32_t)(maj) << 24) | ((uint32_t)(min) << 16) | ((uint32_t)(pat)))
 
-#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 2, 0)
+#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 3, 0)
 
 /* ===================================================================
  * Packet Types
@@ -234,6 +240,20 @@ typedef enum {
                                               WCNC_CFG_CHARGE_PUMP_FREQ as in protocol 1.1.) */
 #define WCNC_IO_FLAG_LIMIT_OVERRIDE  0x08  /* Do not raise a limit alarm while set, so the
                                               operator can jog an axis off its switch. */
+#define WCNC_IO_FLAG_LASER           0x10  /* v1.3: the spindle output drives a laser.  While
+                                              set and spindle_state is not 0, the output is a
+                                              PWM signal (at WCNC_CFG_SPINDLE_PWM_FREQ) whose
+                                              duty is what the segment being played asks for
+                                              (wcnc_motion_segment_t.entry_speed_sqr), changed
+                                              at the moment that segment begins.  It falls with
+                                              the playback rate while motion is being slowed
+                                              (feed hold, a starved queue) and is nothing when
+                                              nothing is being played, during a jog, homing, a
+                                              move played by the spindle, and in any fault.
+                                              spindle_rpm is not used.  Without the flag the
+                                              output is the spindle's, as before. */
+
+#define WCNC_LASER_FULL             65535u /* laser power of a segment: the whole of the output */
 
 #define WCNC_HOST_WATCHDOG_MS       1000
 
@@ -481,7 +501,10 @@ typedef struct WCNC_PACKED {
     uint32_t duration_us;            /* Timed segment: its exact duration in microseconds.
                                         Otherwise, if not 0: the time the move would take
                                         at its cruise speed (it is not played faster). */
-    uint32_t entry_speed_sqr;        /* Entry speed^2 * 1000 (steps/sec)^2 */
+    uint32_t entry_speed_sqr;        /* Entry speed^2 * 1000 (steps/sec)^2.  Timed segment
+                                        from a host that sets WCNC_IO_FLAG_LASER (v1.3): the
+                                        laser's power while this segment is played, 0 (off)
+                                        to WCNC_LASER_FULL */
     uint32_t exit_speed_sqr;         /* Exit speed^2 * 1000 */
     uint32_t acceleration;           /* steps/sec^2 * 100.  Spindle-synchronised segment:
                                         the spindle speed it was planned for, rpm * 1000 */

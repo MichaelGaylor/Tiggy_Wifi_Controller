@@ -2,7 +2,8 @@
 """
 Tests of firmware behaviour that the protocol conformance suite does not
 reach: G-code mode's speed-described moves, feed hold, homing started
-locally, a host that falls behind, and the quality of the pulse train.
+locally, a host that falls behind, a laser's power carried by the motion,
+and the quality of the pulse train.
 
 Runs against tools/firmware_sim.py (the firmware's own motion code on a PC):
 
@@ -227,6 +228,93 @@ def main():
         assert s["pos"][0] - p0[0] == 3000, "moved %d in total" % (s["pos"][0] - p0[0])
 
 
+    def t_laser():
+        """A host that sets the laser flag gives every segment a power: the spindle output has
+        it while that segment is played, and nothing whenever nothing is."""
+        power = 39321                                   # 60 % of full
+        slow, fast = [5, 0, 0, 0, 0, 0], [10, 0, 0, 0, 0, 0]
+        row = [(fast, 10000, 0, 0, power)] * 99 + [(fast, 10000, 2, 0, power)]     # 1 s: all of it queued at once
+
+        def begin():
+            idle()
+            c.send_io()
+            st = (c.pump(0.2)["stream"] + 1) & 0xFF
+            c.flush(st)
+            sim(cmd="laser_trace")
+            return st
+
+        def laser():
+            return get()["outputs"]["laser"]
+
+        def played():
+            c.wait(lambda s: s["state"] == 0 and s["queued_ms"] == 0, 6.0, "move to finish")
+            return sim(cmd="laser_read")["laser"]
+
+        c.io["flags"] |= 0x10                           # the spindle output is a laser's power ...
+        c.io["spindle"] = 1                             # ... and it may fire
+        try:
+            # on for the segments that carry a power, where they begin and end
+            st = begin()
+            x0 = get()["phys"][0]
+            c.stream(st, [(slow, 5000, 0, 0, 0)] * 100 + [(slow, 5000, 0, 0, power)] * 200
+                     + [(slow, 5000, 0, 0, 0)] * 99 + [(slow, 5000, 2, 0, 0)])
+            rows = played()
+            assert [r[1] for r in rows] == [power, 0], "the laser's power went %s" % [r[1] for r in rows]
+            assert abs(rows[0][2] - x0 - 500) <= 1 and abs(rows[1][2] - x0 - 1500) <= 1, \
+                "on at step %d and off at step %d: 500 and 1500 were asked for" % (rows[0][2] - x0, rows[1][2] - x0)
+            o = get()["outputs"]
+            assert o["laser"] == 0 and o["duty"] == 0, "on with nothing moving: %s" % o
+
+            # feed hold: it comes down with the speed, is out at rest, and comes back with the motion
+            st = begin()
+            c.stream(st, row)
+            wait(lambda s: s["outputs"]["laser"] == power, 1.0, "the laser to come on")
+            assert abs(get()["outputs"]["duty"] - power / 65535.0) < 0.001, "duty %s" % get()["outputs"]["duty"]
+            sim(cmd="hold")
+            s = wait(lambda s: s["state"] == HOLD and s["feed"] == 0, 1.0, "standstill after hold")
+            assert s["outputs"]["laser"] == 0, "burning at a standstill in feed hold"
+            c.pump(0.2)
+            assert laser() == 0, "came on again in feed hold"
+            sim(cmd="resume")
+            wait(lambda s: s["outputs"]["laser"] == power, 1.0, "the laser to come back")
+            rows = played()
+            assert rows[-1][1] == 0 and laser() == 0, "left on at the end"
+            assert any(0 < r[1] < power for r in rows), "its power did not come down with the speed"
+
+            # E-stop: out at once, and not back by itself
+            st = begin()
+            c.stream(st, row)
+            wait(lambda s: s["outputs"]["laser"] == power, 1.0, "the laser to come on")
+            sim(cmd="set", estop=1)
+            s = wait(lambda s: s["state"] == "ESTOP", 1.0, "E-stop")
+            assert s["outputs"]["laser"] == 0 and s["outputs"]["duty"] == 0, "burning in E-stop: %s" % s["outputs"]
+            sim(cmd="set", estop=0)
+            c.send(7)
+            c.pump(0.4)                                 # (several I/O packets that still say it may fire)
+            assert laser() == 0, "fired by itself after the reset"
+
+            # not let fire (the host's laser output off): the same moves, and nothing
+            c.io["spindle"] = 0
+            st = begin()
+            c.stream(st, row)
+            assert not played(), "it fired with its output off"
+        finally:
+            c.io["flags"] &= ~0x10
+            c.io["spindle"] = 0
+            c.send_io()
+            c.pump(0.2)
+        # a host that says nothing of a laser: that field of a segment means nothing to it
+        c.io["spindle"] = 1
+        try:
+            st = begin()
+            c.stream(st, row)
+            assert not played(), "a spindle's host fired a laser"
+            assert get()["outputs"]["laser_mode"] == 0
+        finally:
+            c.io["spindle"] = 0
+            c.send_io()
+            c.pump(0.2)
+
     def t_pulse_spacing():
         idle()
         for a in range(3):
@@ -274,6 +362,7 @@ def main():
     test("homing started locally (G-code mode)", t_local_home)
     test("starved stream: holds, then plays out what it has, then continues", t_starved_stream)
     test("brief stall in a stream is ridden out", t_brief_stall)
+    test("laser: its power is the segment's, and none whenever nothing is played", t_laser)
 
     test("pulse spacing at 50 kHz on three axes", t_pulse_spacing)
 

@@ -176,7 +176,8 @@ class Client:
     def stream(self, stream, segs, drop=None, timeout=20.0, until=None, first=0):
         """Send (steps[6], duration_us, flags) segments reliably; returns when all are accepted.
         A segment may have a fourth item: the spindle speed it was planned for, rpm * 1000
-        (for SEG_SYNC).  'drop' is an optional function(packet_index) -> bool to discard
+        (for SEG_SYNC), and a fifth: a laser's power while it is played, 0..65535 (for a host
+        that sets the laser flag in its I/O packets).  'drop' is an optional function(packet_index) -> bool to discard
         packets on purpose.  'until' is an optional function(status) -> bool: when it says
         so, sending stops there and then.  'first' is the number of segments this stream
         has been sent already (by an earlier call)."""
@@ -199,7 +200,8 @@ class Client:
                     for i in range(nxt, nxt + n):
                         st, dur, fl = segs[i][:3]
                         ref = segs[i][3] if len(segs[i]) > 3 else 0
-                        body += SEG.pack(*st, dur, 0, 0, ref, (first + i) & 0xFFFF, fl | SEG_TIMED, 0)
+                        power = segs[i][4] if len(segs[i]) > 4 else 0
+                        body += SEG.pack(*st, dur, power, 0, ref, (first + i) & 0xFFFF, fl | SEG_TIMED, 0)
                     if not (drop and drop(sent_pkts)):
                         self.send(1, body)
                     sent_pkts += 1

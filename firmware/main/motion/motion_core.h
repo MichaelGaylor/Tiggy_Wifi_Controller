@@ -50,6 +50,9 @@ typedef struct {
     uint8_t  coolant;                       /* bit 0 flood, bit 1 mist */
     bool     charge_pump;
     uint16_t io;                            /* I/O module outputs */
+    bool     laser;                         /* the spindle output drives a laser: its power is not
+                                               rpm but what the step engine says (se_laser()),
+                                               from moment to moment */
 } mc_outputs_t;
 
 /* ---------------------------------------------------------------------

@@ -31,6 +31,8 @@ screw cutting.  It follows the spindle output unless told otherwise:
                                                  ("missing":1, 2 or 3: one left off; "slip":1e-4: counts lost)
     {"cmd":"trace","axis":2}                     record the steps of Z with the spindle angle at each
     {"cmd":"trace_read"}
+    {"cmd":"laser_trace"}                        record every change of the laser's power from now
+    {"cmd":"laser_read"}                         [[microseconds, power 0..65535, steps of each axis], ...]
 """
 
 import argparse
@@ -63,9 +65,11 @@ class Info(ctypes.Structure):
                 ("min_gap_us", ctypes.c_uint32 * AXES), ("steps", ctypes.c_uint64 * AXES),
                 ("isr_calls", ctypes.c_uint64), ("feed", ctypes.c_uint32), ("busy", ctypes.c_int32),
                 ("sync", ctypes.c_int32), ("spindle_turns", ctypes.c_double), ("spindle_rpm", ctypes.c_double),
-                ("tracked_rpm_milli", ctypes.c_uint32), ("index_count", ctypes.c_uint32)]
+                ("tracked_rpm_milli", ctypes.c_uint32), ("index_count", ctypes.c_uint32),
+                ("laser_mode", ctypes.c_int32), ("laser", ctypes.c_int32)]
 
 TRACE_MAX = 200000
+LASER_TRACE_MAX = 100000
 
 
 def load_library(path):
@@ -98,6 +102,9 @@ def load_library(path):
             lib.fws_spindle.argtypes = [ctypes.c_int] + [ctypes.c_double] * 4
             lib.fws_trace.argtypes = [ctypes.c_int]
             lib.fws_trace_read.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double),
+                                           ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
+            lib.fws_laser_trace.argtypes = [ctypes.c_int]
+            lib.fws_laser_read.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int32),
                                            ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
             return lib
     sys.exit("The firmware library was not found. Build it first:\n"
@@ -132,7 +139,7 @@ class FirmwareSim:
         self.lib = load_library(args.lib)
         self.lock = threading.RLock()
         self.t0 = time.perf_counter()
-        fw = [int(x) for x in args.fw.split(".")]
+        fw = [int(x) for x in args.fw.split(".")] if args.fw else [0, 0, 0]     # (0: the version it was built as)
         self.lib.fws_init(1 if args.io_module else 0, args.encoder, (fw[0] << 24) | (fw[1] << 16) | fw[2])
         if args.encoder and (args.encoder_mode != "quad" or args.no_index):
             self.lib.fws_encoder(2 if args.encoder_mode == "pulse" else 1, args.encoder, 0 if args.no_index else 1)
@@ -357,6 +364,14 @@ class FirmwareSim:
                 pos = (ctypes.c_int32 * TRACE_MAX)()
                 n = self.lib.fws_trace_read(t, turns, pos, TRACE_MAX)
                 return {"t": list(t[:n]), "turns": list(turns[:n]), "pos": list(pos[:n])}
+            elif cmd == "laser_trace":
+                self.lib.fws_laser_trace(int(req.get("on", 1)))
+            elif cmd == "laser_read":
+                t = (ctypes.c_double * LASER_TRACE_MAX)()
+                power = (ctypes.c_int32 * LASER_TRACE_MAX)()
+                pos = (ctypes.c_int32 * (LASER_TRACE_MAX * AXES))()
+                n = self.lib.fws_laser_read(t, power, pos, LASER_TRACE_MAX)
+                return {"laser": [[t[i], power[i]] + list(pos[i * AXES:(i + 1) * AXES]) for i in range(n)]}
             elif cmd == "log":
                 return {"log": list(self.log_lines)}
             elif cmd == "hold":
@@ -381,7 +396,8 @@ class FirmwareSim:
                 "queue": info.queue_count, "queued_ms": round(info.queued_us / 1000.0, 1),
                 "outputs": dict(misc=info.misc, spindle=info.spindle, rpm=info.rpm, duty=round(info.duty, 4),
                                 coolant=info.coolant, charge_pump=bool(info.charge_pump),
-                                drivers=bool(info.drivers), io=info.io),
+                                drivers=bool(info.drivers), io=info.io,
+                                laser_mode=bool(info.laser_mode), laser=info.laser),
                 "min_gap_us": [None if g == 0xFFFFFFFF else g for g in info.min_gap_us],
                 "steps": list(info.steps), "isr_calls": info.isr_calls,
                 "sync": info.sync,
@@ -399,7 +415,7 @@ def main():
     ap.add_argument("--loss", type=float, default=0.0, help="fraction of UDP packets to drop (both directions)")
     ap.add_argument("--dup", type=float, default=0.0, help="fraction of received UDP packets to duplicate")
     ap.add_argument("--reorder", type=float, default=0.0, help="fraction of received UDP packets to delay behind the next")
-    ap.add_argument("--fw", default="1.2.0", help="firmware version to report")
+    ap.add_argument("--fw", default="", help="firmware version to report (default: the firmware's own)")
     ap.add_argument("--io-module", action="store_true", help="run as an I/O expansion module")
     ap.add_argument("--encoder", type=int, default=0, metavar="PPR",
                     help="simulate a spindle with a sensor: an encoder of PPR lines, or PPR pulses per revolution")

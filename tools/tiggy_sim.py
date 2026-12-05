@@ -98,6 +98,7 @@ _PINS = [1, 2, 42, 41, 40, 39,          # step X..C
 for _i, _p in enumerate(_PINS):
     CFG_TYPES[0x0500 + _i] = (0, _p)
 CFG_TYPES.update({0x0520: (0, 0xFF), 0x0521: (0, 0xFF), 0x0522: (0, 0xFF),      # spindle encoder
+                  0x0523: (1, 0), 0x0524: (0, 0), 0x0525: (1, 1000),            # its lines, kind and filter: none fitted
                   0x0530: (0, 18), 0x0531: (0, 21), 0x0532: (0, 36), 0x0533: (0, 0xFF)})    # misc inputs
 
 
@@ -856,7 +857,9 @@ class Sim:
             with self.lock:
                 self.tick(min(dt, 0.1))
                 if now >= next_status:
-                    next_status = max(next_status + 0.05, now)
+                    # as often as setting 0x0103 says, within the firmware's 10 ms to 1 s
+                    interval = min(1000, max(10, int(self.cfg[0x0103]))) / 1000.0
+                    next_status = max(next_status + interval, now)
                     alive = self.host_ip and (self.tcp_host or now - self.last_host_rx < 3.0)
                     if alive:
                         self.stats["tx_status"] += 1

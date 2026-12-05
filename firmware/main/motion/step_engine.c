@@ -14,6 +14,7 @@
  *   void port_step_high(uint8_t axis_mask), port_step_low(uint8_t axis_mask)
  *   void port_delay_us(uint32_t us)
  *   bool port_limit_active(int input), bool port_probe_active()
+ *   void port_laser(uint16_t power)  the laser is to give this from now on
  *
  * Timeline.  'alarm' is the time the interrupt was asked for, not the time
  * it ran: each new alarm is the previous one plus an interval, so interrupt
@@ -81,6 +82,7 @@ typedef struct {
     uint32_t sync_k;                /* played by the spindle: microseconds per revolution at the
                                        reference speed, times 256.  0: played by the clock */
     uint16_t id;                    /* segment_id */
+    uint16_t power;                 /* what the laser gives while it is played */
 } se_entry_t;
 
 typedef struct {
@@ -107,6 +109,11 @@ typedef struct {
     bool     ramp_discard;
     volatile bool ended_last;
     volatile bool probe_tripped;
+
+    /* laser */
+    uint16_t run_power;             /* of the segment being played */
+    bool     laser_armed;
+    volatile uint16_t laser;        /* what the port was last told */
 
     /* playing by the spindle */
     volatile uint8_t sync;          /* SE_SYNC_* */
@@ -142,6 +149,23 @@ static SE_DATA_ATTR se_state_t se;
  * Interrupt side
  * =================================================================== */
 
+/* What the laser is to give now, and the port told if that is a change: the
+ * power of the segment being played - in proportion to the playback rate
+ * while that is below 1, so that a move being slowed to a stand burns no
+ * deeper for it - and nothing when nothing is being played by the clock. */
+static inline void SE_ISR_ATTR laser_update(void)
+{
+    uint32_t p = 0;
+    if (se.laser_armed && se.state == SE_RUNNING && se.sync == SE_SYNC_OFF) {
+        p = se.run_power;
+        if (se.rate < SE_RATE_ONE) p = (p * se.rate) >> 16;      /* (65535 * 65535 fits in 32 bits) */
+    }
+    if ((uint16_t)p != se.laser) {
+        se.laser = (uint16_t)p;
+        port_laser((uint16_t)p);
+    }
+}
+
 static inline void SE_ISR_ATTR stop_and_discard(void)
 {
     se.state = SE_STOPPED;
@@ -155,6 +179,7 @@ static inline void SE_ISR_ATTR stop_and_discard(void)
     se.lost_us = 0;
     se.sync_slip = false;
     port_stop_alarm();
+    laser_update();
 }
 
 /* A run that has lost step with the spindle: is there more of it in hand
@@ -225,6 +250,7 @@ static inline bool SE_ISR_ATTR load_next(void)
     se.run = e->tx;
     se.run_id = e->id;
     se.run_k = e->sync_k;
+    se.run_power = e->power;
     se.feed = e->feed;
     for (int i = 0; i < WCNC_MAX_AXES; i++) se.run_count[i] = e->tx.left[i];
     se.popped_us += e->tx.duration;
@@ -389,6 +415,7 @@ void SE_ISR_ATTR se_isr(void)
                 se.ramp = 0;
                 se.state = SE_PAUSED;
                 port_stop_alarm();
+                laser_update();
             }
             SE_ISR_UNLOCK();
             return;
@@ -435,6 +462,7 @@ void SE_ISR_ATTR se_isr(void)
                 se.sync = SE_SYNC_OFF;
                 se.sync_slip = false;
                 port_stop_alarm();
+                laser_update();
                 SE_ISR_UNLOCK();
                 return;
             }
@@ -451,6 +479,7 @@ void SE_ISR_ATTR se_isr(void)
                         se.ev_time = texec_next(&se.run, &se.ev_mask, se.merge_us);
                         se.state = SE_PAUSED;
                         port_stop_alarm();
+                        laser_update();
                     }
                     SE_ISR_UNLOCK();
                     return;
@@ -460,6 +489,9 @@ void SE_ISR_ATTR se_isr(void)
         }
         se.ev_time = texec_next(&se.run, &se.ev_mask, se.merge_us);
     }
+
+    /* The laser: for the segment now being played, at the rate it is played at */
+    laser_update();
 
     /* Sleep until the next event, or for one hop while the rate is not 1 */
     uint32_t delta = se.ev_time > se.seg_pos ? se.ev_time - se.seg_pos : 0;
@@ -546,6 +578,11 @@ void se_reset_stream(void)
 
 int se_push(const wcnc_motion_segment_t *seg)
 {
+    return se_push_laser(seg, 0);
+}
+
+int se_push_laser(const wcnc_motion_segment_t *seg, uint16_t power)
+{
     if (!(seg->flags & WCNC_SEG_FLAG_TIMED)) return -1;
     uint32_t sync_k = 0;
     if (seg->flags & WCNC_SEG_FLAG_SPINDLE_SYNC) {
@@ -587,6 +624,7 @@ int se_push(const wcnc_motion_segment_t *seg)
     if (!sync_k) e->tx.flags &= (uint8_t)~WCNC_SEG_FLAG_INDEX_START;
     e->sync_k = sync_k;
     e->id = seg->segment_id;
+    e->power = power;
     uint32_t most = 0;
     for (int i = 0; i < WCNC_MAX_AXES; i++)
         if (se.prod.left[i] > most) most = se.prod.left[i];
@@ -656,6 +694,7 @@ void se_start_ramped(uint32_t ramp_ms)
         se.last_alarm = se.alarm;
         se.state = SE_RUNNING;
         port_set_alarm(se.alarm);
+        /* (the laser comes on with the first interrupt, when the segment begins) */
     }
     SE_UNLOCK();
 }
@@ -731,6 +770,7 @@ void se_ramp_stop(uint32_t ramp_ms, bool discard)
         } else {
             se.state = SE_PAUSED;
             port_stop_alarm();
+            laser_update();
         }
     } else if (se.state == SE_RUNNING) {
         if (se.sync == SE_SYNC_RUN) {
@@ -859,6 +899,16 @@ void se_get_rates(uint32_t rate[WCNC_MAX_AXES])
     for (int i = 0; i < WCNC_MAX_AXES; i++)
         rate[i] = (running && duration) ? (uint32_t)(((uint64_t)count[i] * 1000000u) / duration) : 0;
 }
+
+void se_laser_arm(bool armed)
+{
+    SE_LOCK();
+    se.laser_armed = armed;
+    laser_update();
+    SE_UNLOCK();
+}
+
+uint16_t se_laser(void) { return se.laser; }
 
 bool se_probe_tripped(void) { return se.probe_tripped; }
 void se_clear_probe(void)   { se.probe_tripped = false; }

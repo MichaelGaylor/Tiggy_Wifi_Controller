@@ -29,6 +29,7 @@ void pc_set_dir(int axis, bool negative);
 void pc_step(uint8_t axis_mask);
 bool pc_limit_active(int input);
 bool pc_probe_active(void);
+void pc_laser(uint16_t power);
 
 static inline uint64_t port_now(void)                 { return pc_now_us; }
 static inline void port_set_alarm(uint64_t t)         { pc_alarm_us = t; pc_alarm_set = true; }
@@ -39,5 +40,6 @@ static inline void port_step_low(uint8_t mask)        { (void)mask; }
 static inline void port_delay_us(uint32_t us)         { pc_now_us += us; }
 static inline bool port_limit_active(int input)       { return pc_limit_active(input); }
 static inline bool port_probe_active(void)            { return pc_probe_active(); }
+static inline void port_laser(uint16_t power)         { pc_laser(power); }
 
 #endif /* SE_PORT_H */

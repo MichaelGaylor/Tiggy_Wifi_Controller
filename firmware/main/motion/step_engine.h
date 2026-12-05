@@ -16,6 +16,10 @@
  *   - Segments marked for it are played in step with the spindle instead of
  *     the clock (screw cutting), beginning at the spindle's index position
  *     if asked to; see spindle_track.h for where the angle comes from.
+ *   - A segment may carry a laser power.  The engine says, at the moment each
+ *     segment begins, what the laser is to give (se_laser(), port_laser()):
+ *     that power while the segment is played, less in proportion while
+ *     playback is being slowed, nothing whenever nothing is being played.
  *
  * The code is hardware independent.  The few things that touch hardware are
  * inline functions in se_port.h, of which there is one for the ESP32 (in
@@ -60,6 +64,8 @@ void se_reset_stream(void);
  * too many steps, or to be played by the spindle when there is no spindle
  * sensor or no usable reference speed. */
 int  se_push(const wcnc_motion_segment_t *seg);
+/* The same, with the laser power for the time it is played (0..WCNC_LASER_FULL). */
+int  se_push_laser(const wcnc_motion_segment_t *seg, uint16_t power);
 
 uint16_t se_free(void);                     /* segments that can still be queued */
 uint16_t se_count(void);                    /* segments queued behind the one playing */
@@ -140,6 +146,16 @@ void     se_set_position(int axis, int32_t value);
 uint16_t se_current_id(void);               /* segment_id being played */
 uint32_t se_feed_rate(void);                /* steps/s of the fastest axis right now */
 void     se_get_rates(uint32_t rate[WCNC_MAX_AXES]);   /* steps/s of each axis in the segment being played */
+
+/* --- Laser ------------------------------------------------------------ */
+
+/* Let the laser fire (or not).  Unarmed, the power asked of it is nothing
+ * whatever the segments say. */
+void     se_laser_arm(bool armed);
+/* What the laser is to give at this moment, 0..WCNC_LASER_FULL.  Each time
+ * this changes the port is told (port_laser()), from the step interrupt when
+ * it is the motion that changes it. */
+uint16_t se_laser(void);
 
 /* --- Stopping on inputs ----------------------------------------------- */
 

@@ -2,7 +2,8 @@
  * WiFi CNC Controller - GPIO Control
  *
  * Inputs (limit / home switches, probe, E-stop, auxiliary inputs) and
- * outputs (spindle on/off or PWM, charge pump, auxiliary outputs).
+ * outputs (spindle on/off or PWM - or a laser's power, following the motion -
+ * charge pump, auxiliary outputs).
  */
 
 #ifndef GPIO_CONTROL_H
@@ -34,8 +35,14 @@ uint8_t gpio_control_get_misc_input_mask(void);
 
 /* --- Outputs --- */
 /* Everything at once, as commanded by a host.
- * spindle_state: 0 off, 1 clockwise, 2 counter-clockwise. */
-void gpio_control_apply_outputs(uint8_t misc, uint8_t spindle_state, uint16_t rpm, bool charge_pump);
+ * spindle_state: 0 off, 1 clockwise, 2 counter-clockwise.
+ * laser: the spindle output drives a laser - its duty is then the step
+ * engine's se_laser() from moment to moment, and spindle_state and rpm are
+ * not used. */
+void gpio_control_apply_outputs(uint8_t misc, uint8_t spindle_state, uint16_t rpm, bool charge_pump, bool laser);
+/* From the step timer's interrupt: the laser's power has changed.  True if
+ * the task that writes it should run as the interrupt returns. */
+bool gpio_control_laser_wake_from_isr(void);
 
 void gpio_control_set_spindle(bool enabled);            /* full on / off (G-code mode) */
 void gpio_control_set_charge_pump(bool enabled);

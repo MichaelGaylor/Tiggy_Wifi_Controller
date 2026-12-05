@@ -100,7 +100,7 @@ void mc_hal_apply_outputs(const mc_outputs_t *out)
     s_applied = *out;
     s_outputs_dirty = false;
     if (s_io_module) io_module_set_outputs(out->io);
-    else gpio_control_apply_outputs(out->misc, out->spindle, out->rpm, out->charge_pump);
+    else gpio_control_apply_outputs(out->misc, out->spindle, out->rpm, out->charge_pump, out->laser);
 }
 
 void mc_hal_drivers(bool enabled)

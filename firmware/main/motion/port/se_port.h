@@ -35,6 +35,7 @@ typedef struct {
     uint8_t limit_active[WCNC_MAX_AXES];    /* pin level when the switch is operated */
     int8_t  probe_pin;
     uint8_t probe_active;
+    volatile uint8_t laser_changed;         /* the laser is to give something else: see port_laser() */
 } se_port_t;
 
 extern se_port_t se_port;
@@ -102,6 +103,17 @@ static inline bool IRAM_ATTR port_probe_active(void)
 {
     if (se_port.probe_pin < 0) return false;
     return (uint8_t)gpio_ll_get_level(&GPIO, (uint32_t)se_port.probe_pin) == se_port.probe_active;
+}
+
+/* The laser's power has changed (se_laser() has the new one).  The PWM unit's
+ * driver is not for an interrupt that runs with the flash cache off, so the
+ * interrupt only leaves word: the timer's handler wakes the task that writes
+ * the new duty (stepper.c, gpio_control.c), which runs as the interrupt
+ * returns. */
+static inline void IRAM_ATTR port_laser(uint16_t power)
+{
+    (void)power;
+    se_port.laser_changed = 1;
 }
 
 #endif /* SE_PORT_H */

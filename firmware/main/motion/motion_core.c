@@ -127,10 +127,18 @@ static void drivers(bool on)
     }
 }
 
+/* The outputs as mc.out has them.  A laser is let fire only while the host
+ * has its output switched on; what it gives then is the step engine's to say. */
+static void apply_outputs(void)
+{
+    se_laser_arm(mc.out.laser && mc.out.spindle != 0);
+    mc_hal_apply_outputs(&mc.out);
+}
+
 static void outputs_off(void)
 {
     memset(&mc.out, 0, sizeof(mc.out));
-    mc_hal_apply_outputs(&mc.out);
+    apply_outputs();
 }
 
 uint32_t mc_max_step_rate(void)
@@ -286,7 +294,9 @@ static void on_motion(const uint8_t *payload, size_t len)
                 se_reset_stream();
                 mc.owner = OWN_STREAM;
             }
-            int r = se_push(&seg);
+            /* (a laser's power for the segment: only from a host that has said it drives one) */
+            uint32_t power = (mc.io_flags & WCNC_IO_FLAG_LASER) ? seg.entry_speed_sqr : 0;
+            int r = se_push_laser(&seg, (uint16_t)(power > WCNC_LASER_FULL ? WCNC_LASER_FULL : power));
             if (r == 0) break;                          /* full: the host sends it again */
             if (r < 0) {
                 /* Cannot be played.  Refusing it silently would stall the
@@ -966,9 +976,10 @@ static void on_io(const uint8_t *payload, size_t len, uint16_t port)
     mc.out.rpm = rpm;
     mc.out.coolant = coolant & 3;
     mc.out.io = io ? io : misc;                         /* older hosts drive channels 0-7 through misc */
+    mc.out.laser = (flags & WCNC_IO_FLAG_LASER) != 0;
     if (mc.uses_watchdog) mc.out.charge_pump = mc.watchdog_armed && (flags & WCNC_IO_FLAG_CHARGE_PUMP);
     else mc.out.charge_pump = mc.tcp_ip != 0;           /* protocol 1.1: on while a host is connected */
-    mc_hal_apply_outputs(&mc.out);
+    apply_outputs();
 }
 
 void mc_estop(void)

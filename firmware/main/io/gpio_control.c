@@ -20,11 +20,16 @@
 #include "../pin_config.h"
 #include "../pin_layout.h"
 #include "../persist/nvs_config.h"
+#include "../motion/step_engine.h"
 #include "../../../protocol/wifi_cnc_protocol.h"
 
 #include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "driver/gpio.h"
 #include "driver/ledc.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 
 static const char *TAG = "gpio_ctrl";
@@ -59,6 +64,14 @@ static uint16_t s_pump_freq = 0;
 static bool s_spindle_ledc = false;                 /* spindle pin handed to the PWM unit */
 static uint16_t s_spindle_freq = 0;
 static uint16_t s_spindle_refused = 0;              /* a frequency that could not be set: not tried over and over */
+
+/* The spindle output driving a laser (see the laser section below) */
+#define LASER_DUTY_NONE         0xFFFFFFFFu
+static SemaphoreHandle_t s_spindle_lock = NULL;     /* one writer of the spindle output at a time */
+static TaskHandle_t s_laser_task = NULL;
+static volatile bool s_laser_mode = false;
+static uint32_t s_laser_duty = LASER_DUTY_NONE;     /* the duty last written for the laser */
+static void laser_task(void *arg);
 
 static bool pin_ok_input(int pin)
 {
@@ -149,6 +162,7 @@ void gpio_control_init(void)
         s_db_misc[i].level = 1;
     }
 
+    s_spindle_lock = xSemaphoreCreateMutex();
     s_spindle_pin = stored_pin("p_spn", pin_layout_default(WCNC_CFG_PIN_SPINDLE), true);
     s_pump_pin = stored_pin("p_cp", pin_layout_default(WCNC_CFG_PIN_CHARGE_PUMP), true);
     make_output(s_spindle_pin);
@@ -167,6 +181,13 @@ void gpio_control_init(void)
              s_estop_pin, s_probe_pin, s_misc_in_pins[0], s_misc_in_pins[1], s_misc_in_pins[2], s_misc_in_pins[3]);
     ESP_LOGI(TAG, "Outputs: spindle=%d charge pump=%d aux=[%d,%d,%d,%d,%d]", s_spindle_pin, s_pump_pin,
              s_misc_out_pins[0], s_misc_out_pins[1], s_misc_out_pins[2], s_misc_out_pins[3], s_misc_out_pins[4]);
+
+    /* The task that writes a laser's power: on the core of the step interrupt
+     * that wakes it, and ahead of the motion task, so that it runs as that
+     * interrupt returns. */
+    if (s_spindle_pin >= 0 && s_spindle_lock)
+        xTaskCreatePinnedToCore(laser_task, "laser", 3072, NULL, CFG_TASK_MOTION_PRIORITY + 1, &s_laser_task,
+                                CFG_TASK_MOTION_CORE);
 }
 
 /* ===================================================================
@@ -250,15 +271,10 @@ uint8_t gpio_control_get_misc_input_mask(void)
  * PWM unit it stays there, and on/off is 100 % / 0 % duty.
  * =================================================================== */
 
-static void spindle_write(bool on, uint16_t rpm)
+/* Hand the spindle pin to the PWM unit (once), at the frequency the settings
+ * give.  False: it could not be, and the pin is still an ordinary output. */
+static bool spindle_pwm(void)
 {
-    if (s_spindle_pin < 0) return;
-    bool pwm = nvs_config_get_u8("sp_pwm", 0) != 0;
-    if (!pwm && !s_spindle_ledc) {
-        gpio_set_level((gpio_num_t)s_spindle_pin, on ? 1 : 0);
-        return;
-    }
-
     uint16_t freq = nvs_config_get_u16("sp_freq", 1000);
     if (freq < 50) freq = 50;
     if (freq > 50000) freq = 50000;
@@ -280,8 +296,7 @@ static void spindle_write(bool on, uint16_t rpm)
         };
         if (ledc_timer_config(&timer) != ESP_OK || ledc_channel_config(&channel) != ESP_OK) {
             ESP_LOGE(TAG, "Spindle PWM could not be set up at %u Hz", freq);
-            gpio_set_level((gpio_num_t)s_spindle_pin, on ? 1 : 0);
-            return;
+            return false;
         }
         s_spindle_ledc = true;
         s_spindle_freq = freq;
@@ -308,6 +323,17 @@ static void spindle_write(bool on, uint16_t rpm)
             }
         }
     }
+    return true;
+}
+
+static void spindle_write(bool on, uint16_t rpm)
+{
+    if (s_spindle_pin < 0) return;
+    bool pwm = nvs_config_get_u8("sp_pwm", 0) != 0;
+    if ((!pwm && !s_spindle_ledc) || !spindle_pwm()) {
+        gpio_set_level((gpio_num_t)s_spindle_pin, on ? 1 : 0);
+        return;
+    }
 
     uint32_t duty = 0;
     if (on) {
@@ -327,7 +353,57 @@ static void spindle_write(bool on, uint16_t rpm)
 
 void gpio_control_set_spindle(bool enabled)
 {
+    if (s_spindle_lock) xSemaphoreTake(s_spindle_lock, portMAX_DELAY);
+    s_laser_mode = false;
     spindle_write(enabled, 0xFFFF);
+    if (s_spindle_lock) xSemaphoreGive(s_spindle_lock);
+}
+
+/* ===================================================================
+ * Laser: the spindle output as a PWM signal whose duty follows the motion
+ * (WCNC_IO_FLAG_LASER).  What it is to give is the step engine's to say
+ * (se_laser()): the power of the segment being played, nothing when nothing
+ * moves.  It changes in the step interrupt, which wakes laser_task() to
+ * write it; the task also looks for itself every couple of milliseconds, so
+ * that a wake-up that went astray could not leave a laser burning.
+ * =================================================================== */
+
+/* (with s_spindle_lock held) */
+static void laser_write(void)
+{
+    if (s_spindle_pin < 0) return;
+    uint32_t duty = ((uint32_t)se_laser() * SPINDLE_DUTY_FULL + WCNC_LASER_FULL / 2u) / WCNC_LASER_FULL;
+    if (duty == s_laser_duty) return;
+    s_laser_duty = duty;
+    if (!s_spindle_ledc) {
+        /* No PWM to be had (it could not be set up): the pin could only be
+         * full on, which is not what any power but full asks for.  Off. */
+        gpio_set_level((gpio_num_t)s_spindle_pin, 0);
+        return;
+    }
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, SPINDLE_LEDC_CHANNEL, duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, SPINDLE_LEDC_CHANNEL);
+}
+
+static void laser_task(void *arg)
+{
+    (void)arg;
+    TickType_t look = pdMS_TO_TICKS(2);
+    if (look < 1) look = 1;                 /* (a slow tick must not make this a loop that never waits) */
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, s_laser_mode ? look : portMAX_DELAY);
+        if (!s_laser_mode) continue;
+        xSemaphoreTake(s_spindle_lock, portMAX_DELAY);
+        if (s_laser_mode) laser_write();
+        xSemaphoreGive(s_spindle_lock);
+    }
+}
+
+bool IRAM_ATTR gpio_control_laser_wake_from_isr(void)
+{
+    BaseType_t woken = pdFALSE;
+    if (s_laser_task) vTaskNotifyGiveFromISR(s_laser_task, &woken);
+    return woken == pdTRUE;
 }
 
 /* ===================================================================
@@ -383,10 +459,23 @@ uint8_t gpio_control_get_misc_output_mask(void)
     return s_misc_state;
 }
 
-void gpio_control_apply_outputs(uint8_t misc, uint8_t spindle_state, uint16_t rpm, bool charge_pump)
+void gpio_control_apply_outputs(uint8_t misc, uint8_t spindle_state, uint16_t rpm, bool charge_pump, bool laser)
 {
     for (int i = 0; i < GPIO_MISC_OUTPUTS; i++) gpio_control_set_misc_output(i, (misc >> i) & 1);
-    spindle_write(spindle_state != 0, rpm);
+    if (s_spindle_lock) xSemaphoreTake(s_spindle_lock, portMAX_DELAY);
+    if (laser) {
+        /* The pin to the PWM unit (whatever the spindle's own setting: a
+         * laser's power is always a duty), and the power as it is now */
+        if (s_spindle_pin >= 0) spindle_pwm();
+        s_laser_duty = LASER_DUTY_NONE;
+        s_laser_mode = true;
+        laser_write();
+    } else {
+        s_laser_mode = false;
+        spindle_write(spindle_state != 0, rpm);
+    }
+    if (s_spindle_lock) xSemaphoreGive(s_spindle_lock);
+    if (laser && s_laser_task) xTaskNotifyGive(s_laser_task);       /* (it now has something to watch) */
     gpio_control_set_charge_pump(charge_pump);
 }
 
