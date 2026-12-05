@@ -328,6 +328,8 @@ def main():
         c.cfg_set(0x0433, 0, 0)
         c.cfg_set(0x0314, 0, 0x3F)      # every limit input raises an alarm
         c.cfg_set(0x0432, 0, 0)         # spindle output on/off (the outputs test switches PWM on itself)
+        c.cfg_set(0x0103, 1, 50)        # status report interval, ms (a host that streams asks for 10 and may have stored it)
+        assert c.cfg_get(0x0103) == 50
 
 
     def t_status():
