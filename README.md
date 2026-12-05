@@ -108,7 +108,7 @@ For screw cutting the host streams the threading pass like any other move, marke
 
 ### A carrier board for either layout
 
-[`hardware/devkitc-carrier`](hardware/devkitc-carrier) is a KiCad project for a board that an ESP32-S3-DevKitC-1 plugs into. It has plugs for six drives, and four jumpers that give the pins of B and C either to their drives (six axes) or to three relays and the charge pump (four axes). Also on it: a socket for a W5500 Ethernet module, seven opto-isolated inputs (limits, E-stop, probe), a separate plug for the spindle sensor and a 0 to 10 V spindle speed output. It is revision A and has not been built yet - see its README before ordering one.
+The Tiggy DevKitC carrier is a board that an ESP32-S3-DevKitC-1 plugs into. It has plugs for six drives, and four jumpers that give the pins of B and C either to their drives (six axes) or to three relays and the charge pump (four axes). Also on it: a socket for a W5500 Ethernet module, seven opto-isolated inputs (limits, E-stop, probe), a separate plug for the spindle sensor, a 0 to 10 V spindle speed output and a ribbon header for a control box made for a PC's parallel port. [`docs/carrier-board.md`](docs/carrier-board.md) says how to connect it. It is revision A: the first boards have been ordered and none has been tested yet. The board's design files are not part of this repository.
 
 ## Architecture
 
