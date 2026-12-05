@@ -25,9 +25,6 @@ debug_*.txt
 check_sizes.cpp
 run_check.bat
 
-# Claude Code session state
-.claude/
-
 # IDE / editor
 .vscode/
 *.swp
