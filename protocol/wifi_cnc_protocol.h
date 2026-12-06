@@ -42,6 +42,11 @@
  *        moment nothing is moving.  Optional and wire-compatible like the
  *        rest: a host asks for it in its IO_CONTROL packets, and may do so
  *        when the device's firmware is 1.3.0 or newer.
+ *        Firmware 1.3.1: a jog may name axes that go with it
+ *        (wcnc_jog_packet_t.with_mask) - a slave with its master - so that
+ *        they start, run and stop as one, in step.  A host uses it when the
+ *        device's firmware is 1.3.1 or newer; older firmware jogs the one
+ *        axis only.
  */
 
 #ifndef WIFI_CNC_PROTOCOL_H
@@ -79,7 +84,7 @@ extern "C" {
 #define WCNC_MAKE_VERSION(maj, min, pat) \
     (((uint32_t)(maj) << 24) | ((uint32_t)(min) << 16) | ((uint32_t)(pat)))
 
-#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 3, 0)
+#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 3, 1)
 
 /* ===================================================================
  * Packet Types
@@ -261,6 +266,9 @@ typedef enum {
 #define WCNC_JOG_FLAG_DEADMAN       0x01   /* Host repeats this packet while the jog should
                                               continue; the axis ramps to a stop if it is not
                                               refreshed within WCNC_JOG_DEADMAN_MS. */
+#define WCNC_JOG_FLAG_AGAINST       0x02   /* Firmware 1.3.1: the axes of with_mask run the other
+                                              way from the axis itself (the two motors of a
+                                              differential, turned against each other) */
 #define WCNC_JOG_DEADMAN_MS         500
 
 /* Home command flags (wcnc_home_ex_packet_t.flags, v1.2) */
@@ -582,7 +590,13 @@ typedef struct WCNC_PACKED {
     uint8_t  axis;                   /* 0=X .. 5=C */
     int8_t   direction;              /* -1 or +1 */
     uint8_t  flags;                  /* WCNC_JOG_FLAG_* (v1.2) */
-    uint8_t  reserved;
+    uint8_t  with_mask;              /* Firmware 1.3.1: bitmask of other axes that jog with this
+                                        one from the same instant, step for step (a slave with
+                                        its master; WCNC_JOG_FLAG_AGAINST: the other way round).
+                                        Together they go no faster than the slowest of them may
+                                        and ramp at the least of their accelerations.  Stopping
+                                        the axis stops them; one that is later jogged by a packet
+                                        of its own has left the others.  0: the axis alone. */
     uint32_t speed;                  /* Steps per second */
 } wcnc_jog_packet_t;
 

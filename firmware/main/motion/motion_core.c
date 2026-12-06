@@ -90,6 +90,9 @@ static struct {
     double   v[WCNC_MAX_AXES], target[WCNC_MAX_AXES], frac[WCNC_MAX_AXES];
     bool     has_deadline[WCNC_MAX_AXES];
     uint32_t deadline_ms[WCNC_MAX_AXES];
+    uint8_t  jog_with[WCNC_MAX_AXES];       /* the axes each axis was last jogged with: they stop with it */
+    double   gen_accel[WCNC_MAX_AXES];      /* axes that run together ramp at the least of their accelerations,
+                                               kept here; 0: the axis ramps at its own */
     homing_t home;
     uint8_t  homed_mask;
 
@@ -179,7 +182,22 @@ static void generator_reset(void)
         mc.target[i] = 0.0;
         mc.frac[i] = 0.0;
         mc.has_deadline[i] = false;
+        mc.jog_with[i] = 0;
+        mc.gen_accel[i] = 0.0;
     }
+}
+
+/* The axes of 'mask' are jogged together, in step: they ramp at the least of their accelerations. */
+static void ramp_together(uint8_t mask)
+{
+    double least = 0.0;
+    for (int i = 0; i < WCNC_MAX_AXES; i++) {
+        if (!((mask >> i) & 1)) continue;
+        double a = mc.cfg.accel[i] ? (double)mc.cfg.accel[i] : 1.0;
+        if (least == 0.0 || a < least) least = a;
+    }
+    for (int i = 0; i < WCNC_MAX_AXES; i++)
+        if ((mask >> i) & 1) mc.gen_accel[i] = least;
 }
 
 static void stream_idle(void)
@@ -464,7 +482,7 @@ static void tick_stream(void)
 /* Move v towards target at the axis' acceleration over dt seconds. */
 static void ramp_axis(int i, double target, double dt)
 {
-    double a = mc.cfg.accel[i] ? (double)mc.cfg.accel[i] : 1.0;
+    double a = mc.gen_accel[i] > 0.0 ? mc.gen_accel[i] : (mc.cfg.accel[i] ? (double)mc.cfg.accel[i] : 1.0);
     double dv = target - mc.v[i], step = a * dt;
     if (dv > step) dv = step;
     if (dv < -step) dv = -step;
@@ -521,18 +539,36 @@ static void on_jog(const uint8_t *payload, size_t len)
     } else if (mc.state != WCNC_STATE_JOG) {
         return;
     }
+    /* Axes that go with this one (a slave with its master): they are given their speed here, in
+     * the one pass, so that they start in the same slice and stay in step.  Two jog commands, one
+     * after the other, can fall either side of a tick of this task. */
+    uint8_t with = (uint8_t)(payload[3] & ((1u << WCNC_MAX_AXES) - 1) & ~(1u << axis));
+    uint8_t all = (uint8_t)(with | (1u << axis));
+    int8_t their = (flags & WCNC_JOG_FLAG_AGAINST) ? (int8_t)-dir : dir;
+    uint32_t now = mc_hal_ms();
+    for (int i = 0; i < WCNC_MAX_AXES; i++)
+        if (((with >> i) & 1) && mc.cfg.max_rate[i] && speed > mc.cfg.max_rate[i]) speed = mc.cfg.max_rate[i];
     if (speed > mc.cfg.max_rate[axis]) speed = mc.cfg.max_rate[axis];
     if (speed > mc_max_step_rate()) speed = mc_max_step_rate();
-    mc.target[axis] = (double)dir * (double)speed;
-    mc.has_deadline[axis] = (flags & WCNC_JOG_FLAG_DEADMAN) != 0;
-    mc.deadline_ms[axis] = mc_hal_ms() + WCNC_JOG_DEADMAN_MS;
+    for (int i = 0; i < WCNC_MAX_AXES; i++) {
+        if (i != axis && !((with >> i) & 1)) continue;
+        mc.target[i] = (double)(i == axis ? dir : their) * (double)speed;
+        mc.has_deadline[i] = (flags & WCNC_JOG_FLAG_DEADMAN) != 0;
+        mc.deadline_ms[i] = now + WCNC_JOG_DEADMAN_MS;
+        mc.jog_with[i] = (uint8_t)(all & ~(1u << i));
+        mc.gen_accel[i] = 0.0;
+    }
+    for (int i = 0; i < WCNC_MAX_AXES; i++)             /* (they no longer go with whatever they went with before) */
+        if (!((all >> i) & 1)) mc.jog_with[i] &= (uint8_t)~all;
+    if (with) ramp_together(all);
 }
 
 static void on_jog_stop(const uint8_t *payload, size_t len)
 {
     uint8_t axis = len >= 1 ? payload[0] : 0xFF;
+    uint8_t with = axis < WCNC_MAX_AXES ? mc.jog_with[axis] : 0;       /* (what it was jogged with stops with it) */
     for (int i = 0; i < WCNC_MAX_AXES; i++) {
-        if (axis == 0xFF || axis == i) {
+        if (axis == 0xFF || axis == i || ((with >> i) & 1)) {
             mc.target[i] = 0.0;
             mc.has_deadline[i] = false;
         }

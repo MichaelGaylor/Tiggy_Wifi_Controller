@@ -60,7 +60,8 @@ SEG_PROBE, SEG_LAST, SEG_TIMED, SEG_SUBSTEP = 0x04, 0x02, 0x10, 0x20
 SUBSTEP_SCALE = 256
 MOTION_SEQUENCED = 0x01
 IO_WATCHDOG, IO_REPLY_SRC, IO_CHARGE_PUMP, IO_LIMIT_OVERRIDE = 1, 2, 4, 8
-JOG_DEADMAN = 1
+JOG_DEADMAN, JOG_AGAINST = 1, 2
+JOG_WITH_FIRMWARE = (1 << 24) | (3 << 16) | 1     # 1.3.1: a jog may name axes that go with it
 HOME_PARAMS = 1
 STREAM_PROBE_TRIPPED, STREAM_UNDERRUN, STREAM_FLUSHING = 1, 2, 4
 CAP_CHARGE_PUMP, CAP_MISC_OUT, CAP_MISC_IN, CAP_SPINDLE_PWM, CAP_STREAM_V2 = 1, 2, 4, 8, 0x40
@@ -202,6 +203,8 @@ class Sim:
         self.jog_v = [0.0] * AXES
         self.jog_target = [0.0] * AXES
         self.jog_deadline = [None] * AXES
+        self.jog_with = [[] for _ in range(AXES)]
+        self.jog_accel = [None] * AXES
         self.home = None
         self.homed_mask = 0
 
@@ -410,14 +413,25 @@ class Sim:
     def on_jog(self, payload):
         if len(payload) < 8:
             return
-        axis, direction, flags, _r, speed = struct.unpack_from("<BbBBI", payload)
+        axis, direction, flags, others, speed = struct.unpack_from("<BbBBI", payload)
         if axis >= AXES or direction not in (1, -1):
             return
         if self.state not in (ST_IDLE, ST_JOG) or self.cur is not None or self.queue:
             return
-        speed = min(float(speed), float(self.cfg[0x0010 + axis]))
-        self.jog_target[axis] = direction * speed
-        self.jog_deadline[axis] = (time.perf_counter() + JOG_DEADMAN_MS / 1000.0) if flags & JOG_DEADMAN else None
+        # firmware 1.3.1: axes that go with this one (a slave with its master), from the same instant
+        group = [i for i in range(AXES) if i != axis and others & (1 << i)] if self.fw_version >= JOG_WITH_FIRMWARE else []
+        speed = min([float(speed)] + [float(self.cfg[0x0010 + i]) for i in [axis] + group])
+        deadline = (time.perf_counter() + JOG_DEADMAN_MS / 1000.0) if flags & JOG_DEADMAN else None
+        for i in range(AXES):                       # (they no longer go with whatever they went with before)
+            if i != axis and i not in group:
+                self.jog_with[i] = [k for k in self.jog_with[i] if k != axis and k not in group]
+        for i in [axis] + group:
+            way = direction if i == axis or not flags & JOG_AGAINST else -direction
+            self.jog_target[i] = way * speed
+            self.jog_deadline[i] = deadline
+            self.jog_with[i] = [k for k in [axis] + group if k != i]
+            # axes that run together ramp at the least of their accelerations, so as to stay in step
+            self.jog_accel[i] = min(float(self.cfg[0x0020 + k]) for k in [axis] + group) if group else None
         if self.state == ST_IDLE:
             self.state = ST_JOG
             self.drivers_enabled = True
@@ -425,8 +439,9 @@ class Sim:
 
     def on_jog_stop(self, payload):
         axis = payload[0] if payload else 0xFF
+        group = self.jog_with[axis] if axis < AXES else []              # (what it was jogged with stops with it)
         for i in range(AXES):
-            if axis == 0xFF or axis == i:
+            if axis == 0xFF or axis == i or i in group:
                 self.jog_target[i] = 0.0
                 self.jog_deadline[i] = None
 
@@ -692,7 +707,7 @@ class Sim:
             if self.jog_deadline[i] is not None and now > self.jog_deadline[i]:
                 self.jog_target[i] = 0.0
                 self.jog_deadline[i] = None
-            a = max(1.0, float(self.cfg[0x0020 + i]))
+            a = max(1.0, self.jog_accel[i] or float(self.cfg[0x0020 + i]))
             dv = self.jog_target[i] - self.jog_v[i]
             step = a * dt
             self.jog_v[i] += max(-step, min(step, dv))

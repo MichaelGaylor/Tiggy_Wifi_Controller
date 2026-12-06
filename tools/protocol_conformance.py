@@ -9,7 +9,8 @@ controller, so the firmware and the simulator are held to one behaviour.
     python protocol_conformance.py 192.168.1.50             real board, no motion
     python protocol_conformance.py 192.168.1.50 --motion    real board, moves axes!
 
-Motion tests move the X, Y and Z axes by a few hundred steps and jog them.
+Motion tests move the X, Y and Z axes by a few hundred steps and jog them
+(and, with firmware 1.3.1 or newer, jog A together with Y).
 Only pass --motion when the motors are free to move.  Tests that need an
 input to change (E-stop input, probe, limit switches) run only with --sim,
 where the simulator's automation port provides them.
@@ -454,6 +455,82 @@ def main():
         c.stream(new_stream(), ramp_move([0, -back, 0, 0, 0, 0], 0.8))
         c.wait(lambda s: s["state"] == 0 and s["queued_ms"] == 0, 4.0, "return move")
 
+    def t_jog_together():
+        # firmware 1.3.1: a jog that names the axes that go with it (a slave with its master)
+        recover()
+        start = c.pump(0.1)["pos"]
+        p0, went = start, []
+        for flags, sign in ((1, 1), (3, -1)):                       # A with Y; then A against Y
+            jog = struct.pack("<BbBBI", 1, 1, flags, 0x08, 4000)    # Y+, deadman, with A, 4000 steps/s
+            t_end = time.perf_counter() + 0.5
+            while time.perf_counter() < t_end:
+                c.send(2, jog)
+                s = c.pump(0.08)
+            assert s["state"] == 3 and s["jog"] & 0x0A == 0x0A, "Y and A are not both jogging: %s" % s
+            c.send(3, struct.pack("<B3x", 1))                       # stopping Y stops what went with it
+            s = c.wait(lambda s: s["state"] == 0, 2.0, "jog to stop")
+            y, a = s["pos"][1] - p0[1], s["pos"][3] - p0[3]
+            assert y > 800, "Y jogged %d steps" % y
+            # (to a step: each motor is somewhere within a step of its own when the two set off)
+            assert abs(a - sign * y) <= 1, "Y went %d steps and A %d: not in step" % (y, a)
+            went.append((y, a))
+            p0 = s["pos"]
+        # the two go no faster than the slower of them may
+        was = c.cfg_get(0x0010 + 3)
+        c.cfg_set(0x0010 + 3, 2, 2000)
+        peak, t_end = 0, time.perf_counter() + 0.5
+        while time.perf_counter() < t_end:
+            c.send(2, struct.pack("<BbBBI", 1, 1, 1, 0x08, 4000))
+            peak = max(peak, abs(c.pump(0.08)["feed"]))
+        c.send(3, struct.pack("<B3x", 1))
+        s = c.wait(lambda s: s["state"] == 0, 2.0, "jog to stop")
+        c.cfg_set(0x0010 + 3, 2, was)
+        y, a = s["pos"][1] - p0[1], s["pos"][3] - p0[3]
+        assert 1500 <= peak <= 2050, "Y and A, of which A may do 2000 steps a second, reached %d" % peak
+        assert y > 300 and abs(a - y) <= 1, "Y went %d steps and A %d: not in step" % (y, a)
+        p0 = s["pos"]
+        # left alone, the deadman stops the two in the same instant
+        c.send(2, struct.pack("<BbBBI", 1, -1, 1, 0x08, 4000))
+        c.pump(0.2)
+        s = c.wait(lambda s: s["state"] == 0, 2.0, "deadman stop")
+        y, a = s["pos"][1] - p0[1], s["pos"][3] - p0[3]
+        assert y < -100 and abs(a - y) <= 1, "after the deadman Y had gone %d steps and A %d" % (y, a)
+        # a jog of one axis is still a jog of one axis, and it no longer stops with the other
+        p0 = s["pos"]
+        t_end = time.perf_counter() + 0.3
+        while time.perf_counter() < t_end:
+            c.send(2, struct.pack("<BbBBI", 1, 1, 1, 0, 4000))
+            c.pump(0.08)
+        c.send(3, struct.pack("<B3x", 3))                           # (a stop for A)
+        s = c.pump(0.06)
+        assert s["state"] == 3 and s["jog"] & 0x02, "a stop for A stopped Y, jogged alone: %s" % s
+        c.send(3, struct.pack("<B3x", 1))
+        s = c.wait(lambda s: s["state"] == 0, 2.0, "jog to stop")
+        assert s["pos"][1] > p0[1] and s["pos"][3] == p0[3], "A moved with a jog of Y alone: %s" % s["pos"]
+        # an axis jogged anew while the two are going has left the other: it does not stop with it now.
+        # (A is given Y's acceleration for this: Y is then at rest long before A's deadman would stop A,
+        # however long this program was kept from running in between.)
+        was = c.cfg_get(0x0020 + 3)
+        c.cfg_set(0x0020 + 3, 2, c.cfg_get(0x0020 + 1))
+        try:
+            c.send(2, struct.pack("<BbBBI", 1, 1, 1, 0x08, 4000))   # Y with A
+            c.pump(0.15)
+            c.send(2, struct.pack("<BbBBI", 3, 1, 1, 0, 4000))      # then A by itself
+            c.pump(0.05)
+            c.send(3, struct.pack("<B3x", 1))                       # and a stop for Y
+            s = c.wait(lambda s: not s["jog"] & 0x02, 0.25, "Y to stop")
+            assert s["state"] == 3 and s["jog"] & 0x08, "A, jogged by itself since, stopped with Y: %s" % s
+            on = c.pump(0.1)
+            assert on["state"] == 3 and on["jog"] & 0x0A == 0x08 and on["pos"][3] > s["pos"][3], (
+                "A, jogged by itself since, did not go on when Y was stopped: %s" % on)
+        finally:
+            c.send(3, struct.pack("<B3x", 0xFF))
+            s = c.wait(lambda s: s["state"] == 0, 2.0, "jog to stop")
+            c.cfg_set(0x0020 + 3, 2, was)
+        back = [start[i] - s["pos"][i] for i in range(6)]
+        c.stream(new_stream(), ramp_move(back, 0.8))
+        c.wait(lambda s: s["state"] == 0 and s["queued_ms"] == 0, 4.0, "return move")
+
     def t_outputs():
         recover()
         c.cfg_set(0x0432, 0, 1)
@@ -555,6 +632,11 @@ def main():
     test("segments for a stale stream ignored", t_stale_stream)
     test("flush stops a running move", t_flush_stops, needs_motion=True)
     test("jog: ramps, state, deadman", t_jog, needs_motion=True)
+    if info.get("fw", 0) >= (1 << 24) | (3 << 16) | 1:
+        test("jog: axes that go together stay in step (1.3.1)", t_jog_together, needs_motion=True)
+    else:
+        results.append(("jog: axes that go together stay in step (1.3.1)", "skipped"))
+        print("SKIP  jog: axes that go together stay in step (needs firmware 1.3.1)")
     test("outputs, spindle PWM, charge pump", t_outputs)
     test("E-stop packet and reset", t_estop_reset)
     test("E-stop input blocks reset", t_estop_input, needs_sim=True)

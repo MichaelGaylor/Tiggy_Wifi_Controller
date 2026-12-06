@@ -91,7 +91,7 @@ The highest velocity Mach3 accepts is the controller's fastest step rate (sectio
 
 **Step Pulse** and **Dir Pulse**, in the same dialog, are the width of the step pulse and the time the direction signal is set before a step, in microseconds. They are one setting for all axes (press SAVE AXIS SETTINGS after changing them). Most stepper drivers need 2 to 5; check the driver's data sheet. The plugin enters 5 for both the first time it runs, and the controller accepts 1 to 50 whatever range the dialog shows next to the boxes. A longer step pulse lowers the fastest step rate (section 9).
 
-**Slaved axes** (Pro): Config > Slave Axis, as usual. The slave follows its master step for step.
+**Slaved axes** (Pro): Config > Slave Axis, as usual. The slave follows its master step for step, and the two are homed together: each on its own home switch where the slave's home input is enabled in Ports and Pins, both on the master's where it is not. Jogging an axis that has a slave needs controller firmware 1.3.1 or newer, which starts the two motors with one command, in the same instant. With older firmware, or where the slave's steps per unit are not its master's, the plugin does not jog that axis, and says why.
 
 ### 4.2 Units
 
