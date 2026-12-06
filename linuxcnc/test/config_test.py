@@ -18,6 +18,7 @@ Nothing of the user's is touched: the configurations go to a temporary home.
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -133,7 +134,11 @@ def main():
         step("connect", app.connect)
         run(app, 0.6)
         expect("connects, and status reports arrive", app.ctl is not None and app.ctl.status is not None)
-        expect("says what the controller is", "firmware 1.2" in app.about["text"] and "six axes" in app.about["text"])
+        # (the simulator is the firmware's own code, so its version is the one the protocol header gives)
+        header = open(os.path.join(ROOT, "protocol", "wifi_cnc_protocol.h"), encoding="utf-8").read()
+        version = "%s.%s.%s" % re.search(r"WCNC_FIRMWARE_VERSION\s+WCNC_MAKE_VERSION\((\d+),\s*(\d+),\s*(\d+)\)", header).groups()
+        expect("says what the controller is (firmware %s, six axes)" % version,
+               "firmware %s" % version in app.about["text"] and "six axes" in app.about["text"])
         picture(app, "1_controller")
         app.book.select(1)
         picture(app, "2_machine")
