@@ -1066,6 +1066,19 @@ static int connect_to(link_t *L, const char *address)
             }
         }
     }
+    if (ok) {
+        /* This PC's own address with nothing listening on it (a controller simulator that
+         * has not started yet): the system may give the outgoing side the very port that
+         * was asked for, and the connection is then made with itself.  It would answer
+         * with our own words, and while it stood the simulator could not have its port.
+         * That is no controller. */
+        struct sockaddr_in mine, theirs;
+        socklen_t ml = sizeof(mine), tl = sizeof(theirs);
+        if (getsockname(fd, (struct sockaddr *)&mine, &ml) == 0 &&
+            getpeername(fd, (struct sockaddr *)&theirs, &tl) == 0 &&
+            mine.sin_port == theirs.sin_port && mine.sin_addr.s_addr == theirs.sin_addr.s_addr)
+            ok = 0;
+    }
     if (!ok) { close(fd); return 0; }
 
     L->tcp = fd;

@@ -169,6 +169,13 @@ class Controller:
     def open(self):
         try:
             self.tcp = socket.create_connection((self.address, TCP_PORT), timeout=3.0)
+            if self.tcp.getsockname()[:2] == self.tcp.getpeername()[:2]:
+                # this PC's own address, and nothing listening there (a simulator not started): Linux
+                # can join such a connection to itself.  That is no controller, and it would keep the
+                # simulator from having its port.
+                self.tcp.close()
+                self.tcp = None
+                raise ConnectionRefusedError("nothing is listening there")
         except OSError as e:
             raise LinkError("no answer from %s (%s)" % (self.address, e.strerror or e))
         self.tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)

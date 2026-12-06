@@ -58,6 +58,18 @@ def steps_for(position, scale):
 
 # ---------------------------------------------------------------- simulator
 
+def tcp_to(address, timeout):
+    """A TCP connection to a port - but not one the system has joined to itself.  Asked for a port
+    on this PC that nobody listens on (a simulator not started yet), Linux can pick that very port
+    for the outgoing side, and the connection is then made with itself: it answers with one's own
+    words, and while it is open the simulator cannot have its port."""
+    s = socket.create_connection(address, timeout=timeout)
+    if s.getsockname()[:2] == s.getpeername()[:2]:
+        s.close()
+        raise ConnectionRefusedError("nothing is listening on port %d" % address[1])
+    return s
+
+
 class Sim:
     def __init__(self, bind="127.0.0.1", control=58500, extra=()):
         self.bind, self.control, self.extra = bind, control, list(extra)
@@ -80,7 +92,7 @@ class Sim:
             if self.proc.poll() is not None:
                 sys.exit("The simulator did not start:\n" + self.proc.stderr.read().decode(errors="replace"))
             try:
-                self.sock = socket.create_connection(("127.0.0.1", self.control), timeout=0.5)
+                self.sock = tcp_to(("127.0.0.1", self.control), 0.5)
                 break
             except OSError:
                 if time.time() > deadline:

@@ -52,9 +52,21 @@ def llround(v):
     return int(math.floor(abs(v) + 0.5)) * (1 if v >= 0 else -1)
 
 
+def tcp_to(address, timeout):
+    """A TCP connection to a port - but not one the system has joined to itself.  Asked for a port
+    on this PC that nobody listens on (a simulator not started yet), Linux can pick that very port
+    for the outgoing side, and the connection is then made with itself: it answers with one's own
+    words, and while it is open the simulator cannot have its port."""
+    s = socket.create_connection(address, timeout=timeout)
+    if s.getsockname()[:2] == s.getpeername()[:2]:
+        s.close()
+        raise ConnectionRefusedError("nothing is listening on port %d" % address[1])
+    return s
+
+
 class Sim:
     def __init__(self, port=58500):
-        self.sock = socket.create_connection(("127.0.0.1", port), timeout=5.0)
+        self.sock = tcp_to(("127.0.0.1", port), 5.0)
         self.file = self.sock.makefile("rwb")
 
     def cmd(self, **req):
