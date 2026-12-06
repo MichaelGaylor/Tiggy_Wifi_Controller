@@ -10,6 +10,7 @@
 #include "../motion/motion_control.h"
 #include "../motion/motion_core.h"
 #include "../motion/step_engine.h"
+#include "../motion/galvo_out.h"
 #include "../persist/nvs_config.h"
 #include "../io/spindle_encoder.h"
 #include "../io/io_module.h"
@@ -35,6 +36,17 @@ static void restart_timer_callback(void *arg)
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+/* The galvo output's check of its own signals (WCNC_CFG_GALVO_CHECK): how the last one went. */
+static galvo_check_t s_galvo_check;
+
+static uint32_t galvo_check_value(void)
+{
+    uint32_t words = s_galvo_check.words > 4095u ? 4095u : s_galvo_check.words;
+    uint32_t khz = (s_galvo_check.clock_hz + 500u) / 1000u;
+    if (khz > 4095u) khz = 4095u;
+    return ((uint32_t)s_galvo_check.result << 24) | (words << 12) | khz;
 }
 
 /* ===================================================================
@@ -107,6 +119,12 @@ static size_t handle_config_get(const uint8_t *data, size_t len, uint8_t *resp, 
     if (req->key == WCNC_CFG_WIFI_PASSWORD) {
         /* Never handed out again once stored */
         r->value_type = WCNC_VAL_STRING;
+    } else if (req->key == WCNC_CFG_GALVO_CHECK || req->key == WCNC_CFG_GALVO_LATE) {
+        uint32_t value = 0;
+        if (req->key == WCNC_CFG_GALVO_CHECK) value = galvo_check_value();
+        else galvo_out_counts(NULL, &value);
+        memcpy(r->value, &value, sizeof(value));
+        r->value_type = WCNC_VAL_UINT32;
     } else {
         uint16_t type = WCNC_VAL_UINT32;
         nvs_config_get_by_protocol_key(req->key, r->value, sizeof(r->value), &type);
@@ -136,6 +154,16 @@ static size_t handle_config_set(const uint8_t *data, size_t len, uint8_t *resp, 
     if (len < sizeof(wcnc_config_packet_t)) return 0;
     const wcnc_config_packet_t *req = (const wcnc_config_packet_t *)data;
     uint16_t key = req->key;
+
+    if (key == WCNC_CFG_GALVO_CHECK) {      /* not a setting: do it, and keep how it went */
+        if (mc_busy()) {
+            memset(&s_galvo_check, 0, sizeof(s_galvo_check));
+            s_galvo_check.result = GALVO_CHECK_BUSY;
+        } else {
+            galvo_out_check(&s_galvo_check);
+        }
+        return make_ack(data, resp, resp_size);
+    }
 
     /* Network, pins, device mode, encoder and I/O module layout are read
      * once at start-up.  When one of them really changes, the next "save"

@@ -15,6 +15,7 @@
 #include "stepper.h"
 #include "planner.h"
 #include "se_port.h"
+#include "galvo_out.h"
 #include "../config.h"
 #include "../io/gpio_control.h"
 #include "../io/io_module.h"
@@ -88,6 +89,7 @@ void mc_hal_load_config(mc_config_t *c)
     if (c->status_interval_ms < 10) c->status_interval_ms = 10;
     if (c->status_interval_ms > 1000) c->status_interval_ms = 1000;
     c->io_module = s_io_module;
+    c->galvo_mask = galvo_out_running() ? 0x03 : 0;     /* X and Y are a scan head's mirrors */
 }
 
 uint8_t mc_hal_limit_inputs(void) { return gpio_control_get_limit_mask(); }

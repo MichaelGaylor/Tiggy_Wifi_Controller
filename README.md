@@ -26,6 +26,7 @@ Firmware and LinuxCNC builds are created automatically via GitHub Actions.
 - Spindle on/off or PWM, charge pump, auxiliary outputs and inputs (count varies by board)
 - Spindle speed feedback from an encoder or a one-pulse-per-revolution sensor
 - **Screw cutting on lathes**: the controller itself keeps the tool in step with the spindle, so the pitch holds when the spindle slows in the cut and every pass follows the last
+- A **galvo scan head** (XY2-100) in place of the X and Y motors, for laser marking -- new in firmware 1.4, tested on the PC only: see below
 - Optional **I/O expansion module** (pendant buttons, relay outputs)
 - Auto-discovery and automatic reconnection
 
@@ -110,6 +111,62 @@ For screw cutting the host streams the threading pass like any other move, marke
 
 The Tiggy DevKitC carrier is a board that an ESP32-S3-DevKitC-1 plugs into. It has plugs for six drives, and four jumpers that give the pins of B and C either to their drives (six axes) or to three relays and the charge pump (four axes). Also on it: a socket for a W5500 Ethernet module, seven opto-isolated inputs (limits, E-stop, probe), a separate plug for the spindle sensor, a 0 to 10 V spindle speed output and a ribbon header for a control box made for a PC's parallel port. [`docs/carrier-board.md`](docs/carrier-board.md) says how to connect it. It is revision A: the first boards have been ordered and none has been tested yet. The board's design files are not part of this repository.
 
+## A galvo scan head in place of the X and Y motors
+
+**New in firmware 1.4, and not yet run on a board: see "How far it is tested" below.**
+
+A laser marker steers its beam with two small mirrors in a scan head, not with motors on a gantry. With the *galvo output* on, the controller drives no motors on X and Y: it tells a scan head where to put its two mirrors instead, in XY2-100, the digital interface nearly every scan head has - a 2 MHz clock, a sync signal and a data signal for each mirror, 100 000 positions a second, 16 bits each. For the host nothing changes. It moves X and Y as it always has (streamed moves, jogs, G-code), and where X and Y are is where the mirrors are told to go. Z, A, B and C are motors still, so Z can be the focus. It takes an ESP32-S3; the classic ESP32 has nothing that could send the words, and keeps X and Y as motors whatever the setting.
+
+The four terminals of the two motors carry the signals:
+
+| Terminal | Signal | |
+|---|---|---|
+| X step | CLOCK | 2 MHz, never stops |
+| X direction | SYNC | high for 19 bits of each word, low for the last |
+| Y step | CHANNEL X | the mirror that X moves |
+| Y direction | CHANNEL Y | the mirror that Y moves |
+
+**Disconnect the X and Y motor drives before turning it on:** a drive left there is sent the clock and the words as step pulses.
+
+A scan head takes each signal as a pair of wires (RS-422). One line driver chip, an **AM26C31**, makes the four pairs of the four terminals: it runs on 5 V, takes the controller's 3.3 V signals as they are (and the 5 V ones of a carrier board's buffers), and its four pairs of outputs go to the scan head's 25-pin plug. Most scan heads have them here - **but take the pins from the manual of yours**, the same plug carries the head's +/-15 V supply:
+
+| Signal | - | + |
+|---|---|---|
+| CLOCK | pin 1 | pin 14 |
+| SYNC | pin 2 | pin 15 |
+| CHANNEL X | pin 3 | pin 16 |
+| CHANNEL Y | pin 4 | pin 17 |
+
+The driver's ground goes to the scan head's signal ground. Keep the cable short or twisted in pairs: these are 2 MHz signals.
+
+**Turning it on.** Setting `WCNC_CFG_GALVO_MODE` to 1, then a restart; no host program has a box for it yet, so for now:
+
+```bash
+python tools/galvo_check.py <ip> --on        # and --off for motors again; without either it says how things are
+```
+
+**Steps and the field.** A scan head's field is 65536 counts across, with 32768 the middle, and the middle is where X and Y are 0. One step of X or Y is 16 counts (`WCNC_CFG_GALVO_COUNTS`, 1 to 64), which makes the field 4096 steps across: the host's steps per millimetre for X and Y is 4096 divided by the width of the lens's field. How fast the mirrors can be sent is how fast the controller can step, about 77 000 steps a second, so the setting trades fineness for speed. With a 110 mm field:
+
+| Counts a step | Steps per mm | One step | Top speed |
+|---|---|---|---|
+| 4 | 148.9 | 0.007 mm | 0.5 m/s |
+| 16 (as delivered) | 37.2 | 0.027 mm | 2 m/s |
+| 64 | 9.3 | 0.107 mm | 8 m/s |
+
+Between two steps the words do not jump: the positions are spread evenly over the 80 microseconds in which they were made.
+
+**What a host sees.** The status report says the galvo output is running (`WCNC_STATUS_GALVO`). The mirrors always count as homed, a home command leaves them out (asked to home only them, the controller says "done" at once), and they have no limit switches: X's and Y's limit inputs raise no alarm. Past the edge of the field a mirror waits at the edge until the axis comes back. An axis's direction-inversion setting turns its mirror the other way. After an emergency stop the words go on and the mirrors stay where they are.
+
+**A third of a millisecond.** The mirrors are told where the axes were 0.32 ms ago, always the same. The laser output (the spindle output of a host that says it drives a laser) is switched with the axes, so it is that much ahead of the mirrors - 0.6 mm at 2 m/s. Taking that out, and a scan head's own delays with it, is work still to come.
+
+**How far it is tested.** The words, their timing and what a host sees are tested on the PC: `firmware/test/test_galvo_xy2.c` holds every word against a scan head's receiver, and `tools/galvo_test.py` runs the firmware's motion code with that receiver on the end of the signals and compares where the mirrors are told to go with every step of the axes (4 counts of 65536 at the worst). The part that sends the words from an ESP32-S3 is compiled for every board **and has not yet been run on one; no scan head has been driven.** For the first run on a board, with no scan head connected:
+
+```bash
+python tools/galvo_check.py <ip> --bench     # the controller reads its own signals back from its pins
+```
+
+It counts the clock and the sync signal at their real speed, then slows the clock two hundred times and reads every bit of a test pattern back at each fall of the clock, as a scan head reads it.
+
 ## Architecture
 
 ```
@@ -136,6 +193,7 @@ python tools/firmware_sim.py              # the firmware's motion code as a cont
 python tools/protocol_conformance.py --sim --motion 127.0.0.1    # protocol tests
 python tools/firmware_selftest.py         # G-code mode moves, feed hold, homing, older hosts, starved stream, pulse spacing
 python tools/threading_test.py            # screw cutting: every step of a pass against the angle of a simulated spindle
+python tools/galvo_test.py                # galvo output: where a scan head is told to put its mirrors, against every step of X and Y
 python tools/encoder_bench_test.py 127.0.0.1 --lines 1024 --sim    # the bench test of a real encoder (below), the simulator turning one
 python tools/encoder_loopback_test.py 127.0.0.1 --sim              # the board's test of its own encoder inputs (below), on the simulator
 python tools/ugs_compat_test.py           # TiggyUGS's own connection, planner and sender code against the firmware
@@ -176,6 +234,14 @@ python tools/spindle_loopback_test.py <ip> --bench    # counts its own step puls
 ```
 
 It changes settings (the spindle sensor, and which terminal is X step and which the spindle output) and puts them back at the end, so nothing but the wire may be connected to those two terminals. The file says what is measured and how.
+
+The galvo output checks itself with nothing wired at all - and with no scan head connected, and no drives on X and Y (see "A galvo scan head" above):
+
+```bash
+python tools/galvo_check.py <ip> --on        # the galvo output on (the controller restarts)
+python tools/galvo_check.py <ip> --bench     # the controller reads its own XY2-100 signals back from its pins
+python tools/galvo_check.py <ip> --off       # X and Y are motors again
+```
 
 With three links - spindle output to encoder A, charge pump to encoder B, Z step to the index input: GPIO 9 to 16, 39 to 17 and 42 to 21 on the DevKitC with octal memory - the board tests its encoder inputs with no encoder at all:
 

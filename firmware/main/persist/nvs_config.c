@@ -248,6 +248,8 @@ static const char *protocol_key_to_nvs(uint16_t key)
     /* Device mode + I/O module */
     case WCNC_CFG_DEVICE_MODE:     return "dev_mode";
     case WCNC_CFG_MACHINE_LAYOUT:  return "layout";
+    case WCNC_CFG_GALVO_MODE:      return "galvo";
+    case WCNC_CFG_GALVO_COUNTS:    return "galvo_cps";
     case WCNC_CFG_IO_PIN_COUNT:    return "io_cnt";
     case WCNC_CFG_IO_DIR_MASK:     return "io_dir";
     case WCNC_CFG_IO_PULLUP_MASK:  return "io_pull";
@@ -310,7 +312,8 @@ static uint16_t protocol_key_value_type(uint16_t key)
     if (key >= WCNC_CFG_PIN_MISC_IN0 && key <= WCNC_CFG_PIN_MISC_IN3)
         return WCNC_VAL_UINT8;
     /* Device mode, I/O module pin count */
-    if (key == WCNC_CFG_DEVICE_MODE || key == WCNC_CFG_IO_PIN_COUNT || key == WCNC_CFG_MACHINE_LAYOUT)
+    if (key == WCNC_CFG_DEVICE_MODE || key == WCNC_CFG_IO_PIN_COUNT || key == WCNC_CFG_MACHINE_LAYOUT ||
+        key == WCNC_CFG_GALVO_MODE || key == WCNC_CFG_GALVO_COUNTS)
         return WCNC_VAL_UINT8;
     /* I/O module masks are uint16 */
     if (key == WCNC_CFG_IO_DIR_MASK || key == WCNC_CFG_IO_PULLUP_MASK ||
@@ -372,6 +375,8 @@ static uint8_t protocol_key_default_u8(uint16_t key)
     /* Device mode + I/O module defaults */
     if (key == WCNC_CFG_DEVICE_MODE)       return 0;  /* motion controller */
     if (key == WCNC_CFG_MACHINE_LAYOUT)    return 0;  /* mill or router */
+    if (key == WCNC_CFG_GALVO_MODE)        return 0;  /* X and Y are motors */
+    if (key == WCNC_CFG_GALVO_COUNTS)      return 16; /* (XY2_COUNTS_PER_STEP_DEFAULT) */
     if (key == WCNC_CFG_IO_PIN_COUNT)      return 0;
     /* I/O module pin defaults: 0xFF = not configured */
     if (key >= WCNC_CFG_IO_PIN_BASE && key < WCNC_CFG_IO_PIN_BASE + 16)

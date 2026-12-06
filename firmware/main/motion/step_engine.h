@@ -143,6 +143,9 @@ typedef struct {
 } se_spindle_t;
 void     se_get_position_spindle(int32_t position[WCNC_MAX_AXES], se_spindle_t *spindle);
 void     se_set_position(int axis, int32_t value);
+/* One axis as it is at this moment, for another interrupt that must not be
+ * kept waiting by the step interrupt (the galvo output). */
+int32_t  se_position_now(int axis);
 uint16_t se_current_id(void);               /* segment_id being played */
 uint32_t se_feed_rate(void);                /* steps/s of the fastest axis right now */
 void     se_get_rates(uint32_t rate[WCNC_MAX_AXES]);   /* steps/s of each axis in the segment being played */

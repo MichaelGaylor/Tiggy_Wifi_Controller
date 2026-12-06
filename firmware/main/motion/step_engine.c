@@ -874,6 +874,11 @@ void se_set_position(int axis, int32_t value)
     SE_UNLOCK();
 }
 
+int32_t SE_ISR_ATTR se_position_now(int axis)
+{
+    return se.position[axis];
+}
+
 uint16_t se_current_id(void) { return se.run_id; }
 
 uint32_t se_feed_rate(void)

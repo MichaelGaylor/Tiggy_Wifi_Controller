@@ -15,6 +15,7 @@
 #include "motion_control.h"
 #include "planner.h"
 #include "se_port.h"
+#include "galvo_out.h"
 #include "../config.h"
 #include "../pin_config.h"
 #include "../pin_layout.h"
@@ -90,6 +91,20 @@ void stepper_init(void)
     int enable = stored_pin("p_en", pin_layout_default(WCNC_CFG_PIN_ENABLE));
     s_enable_pin = pin_ok_output(enable) ? (gpio_num_t)enable : GPIO_NUM_NC;
 
+    /* A galvo scan head in place of the X and Y motors: their four terminals
+     * carry its signals, and the step engine has no pins for the two axes -
+     * it goes on counting where they are, which is what the scan head is told. */
+    bool galvo = false;
+    if (galvo_out_wanted()) {
+        galvo = se_port.step_pin[0] >= 0 && se_port.step_pin[1] >= 0 &&
+                galvo_out_begin(se_port.step_pin[0], se_port.dir_pin[0], se_port.step_pin[1], se_port.dir_pin[1]);
+        if (galvo) {
+            for (int i = 0; i < 2; i++) se_port.step_pin[i] = se_port.dir_pin[i] = -1;
+        } else {
+            ESP_LOGW(TAG, "The galvo output is asked for and cannot be had here: X and Y stay motors");
+        }
+    }
+
     se_init();
     stepper_apply_timing_config();          /* polarities, before the pins become outputs */
 
@@ -146,6 +161,7 @@ void stepper_start_timer(void)
     ESP_ERROR_CHECK(gptimer_start(timer));
     se_port.timer = timer;
     ESP_LOGI(TAG, "Step timer running on core %d", xPortGetCoreID());
+    galvo_out_start();                      /* (if it is to be had: its interrupt on this core too) */
 }
 
 void stepper_apply_timing_config(void)
@@ -169,6 +185,7 @@ void stepper_apply_timing_config(void)
     }
     se_port.probe_active = inv_probe ? 1 : 0;       /* 0 = active low, 1 = active high */
     portEXIT_CRITICAL(&se_port_mux);
+    galvo_out_reverse(inv_dir & 1, (inv_dir >> 1) & 1);     /* a mirror's direction is its axis's */
 
     /* Bring idle pins to their new resting levels.  (Direction pins are
      * rewritten by the engine before the next step in a new direction.) */

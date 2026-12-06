@@ -41,6 +41,8 @@ typedef struct {
     uint16_t idle_release_ms;               /* release the drivers after this idle time, 0 = never */
     uint16_t status_interval_ms;
     bool     io_module;                     /* device runs as an I/O module: no motion */
+    uint8_t  galvo_mask;                    /* axes that are the mirrors of a galvo scan head: they
+                                               have no switch and nothing to home */
 } mc_config_t;
 
 typedef struct {

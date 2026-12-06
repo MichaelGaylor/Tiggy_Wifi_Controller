@@ -2,6 +2,7 @@
 # Builds the firmware's motion code for the PC with gcc or clang:
 #   build/libfwsim.so       used by tools/firmware_sim.py
 #   build/test_timed_exec   unit test of the step timing arithmetic
+#   build/test_galvo_xy2    unit test of the galvo scan head words
 #   build/test_pin_layout   check of the terminal layouts, once per board
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -12,11 +13,15 @@ CC="${CC:-cc}"
 OPTS="-std=c99 -O2 -Wall -Wextra -I$HERE -I$M"
 
 echo "=== libfwsim.so ==="
-$CC $OPTS -shared -fPIC -o "$OUT/libfwsim.so" "$HERE/fwsim.c" "$M/motion_core.c" "$M/step_engine.c" "$M/timed_exec.c" "$M/spindle_track.c" -lm
+$CC $OPTS -shared -fPIC -o "$OUT/libfwsim.so" "$HERE/fwsim.c" "$M/motion_core.c" "$M/step_engine.c" "$M/timed_exec.c" "$M/spindle_track.c" "$M/galvo_xy2.c" -lm
 
 echo "=== test_timed_exec ==="
 $CC $OPTS -o "$OUT/test_timed_exec" "$HERE/../test_timed_exec.c" "$M/timed_exec.c"
 "$OUT/test_timed_exec"
+
+echo "=== test_galvo_xy2 ==="
+$CC $OPTS -o "$OUT/test_galvo_xy2" "$HERE/../test_galvo_xy2.c" "$M/galvo_xy2.c"
+"$OUT/test_galvo_xy2"
 
 echo "=== test_pin_layout ==="
 for BOARD in BOARD_ESP32S3_DEVKITC_OCTAL BOARD_ESP32S3_DEVKITC_QUAD BOARD_ESP32S3_ZERO BOARD_ESP32_WROOM32; do

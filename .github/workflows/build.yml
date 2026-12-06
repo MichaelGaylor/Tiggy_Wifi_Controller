@@ -74,6 +74,7 @@ jobs:
           python tools/protocol_conformance.py --sim --motion 127.0.0.1
           python tools/firmware_selftest.py
           python tools/threading_test.py
+          python tools/galvo_test.py
           kill $SIM       # (it would outlive this step, and the next step's simulator could not start beside it)
 
       - name: The bench tests, with the simulator for a board
@@ -90,6 +91,9 @@ jobs:
           python tools/encoder_loopback_test.py 127.0.0.1 --sim
           python tools/encoder_loopback_test.py 127.0.0.1 --sim --sim-links missing=2 --expect "(charge pump) to GPIO"
           python tools/encoder_loopback_test.py 127.0.0.1 --sim --sim-links slip=20 -k "50000 lines" --expect "against the clock"
+          # the galvo output turned on, asked to check itself and turned off, the way it is done with a board
+          python tools/galvo_check.py 127.0.0.1 --on --bench
+          python tools/galvo_check.py 127.0.0.1 --off
 
   test-linuxcnc-driver:
     name: Test the LinuxCNC driver

@@ -67,6 +67,7 @@ class Client:
         self.status = None
         self.status_count = 0
         self.sflags_seen = 0                    # every stream flag reported since a test last cleared this
+        self.home_done = []                     # (axis mask, success) of every "homing complete" received
         self.io = dict(misc=0, spindle=0, rpm=0, coolant=0, flags=0x03)   # WATCHDOG | REPLY_TO_SOURCE
         self.last_io = 0.0
         self.last_ping = time.perf_counter()
@@ -164,6 +165,8 @@ class Client:
                         self.sflags_seen |= g[2]
                     self.status = s
                     self.status_count += 1
+                elif p and p[0] == 0x22 and len(p[1]) >= 2:
+                    self.home_done.append((p[1][0], p[1][1]))
             except socket.timeout:
                 pass
             if now >= end:

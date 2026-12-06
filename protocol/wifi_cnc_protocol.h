@@ -47,6 +47,13 @@
  *        they start, run and stop as one, in step.  A host uses it when the
  *        device's firmware is 1.3.1 or newer; older firmware jogs the one
  *        axis only.
+ *   1.4  A galvo scan head in place of the X and Y motors
+ *        (WCNC_CFG_GALVO_MODE): the device tells the head's two mirrors
+ *        where to stand, over XY2-100 on the terminals of X and Y, and X and
+ *        Y are otherwise moved as before.  WCNC_STATUS_GALVO in the status
+ *        report says that it is doing so: a host that treats X and Y as
+ *        mirrors goes by that flag, and one that knows nothing of it works
+ *        as it did.
  */
 
 #ifndef WIFI_CNC_PROTOCOL_H
@@ -84,7 +91,7 @@ extern "C" {
 #define WCNC_MAKE_VERSION(maj, min, pat) \
     (((uint32_t)(maj) << 24) | ((uint32_t)(min) << 16) | ((uint32_t)(pat)))
 
-#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 3, 1)
+#define WCNC_FIRMWARE_VERSION   WCNC_MAKE_VERSION(1, 4, 0)
 
 /* ===================================================================
  * Packet Types
@@ -283,6 +290,8 @@ typedef enum {
 #define WCNC_STATUS_HOST_CONNECTED  0x02
 #define WCNC_STATUS_MOTION_ACTIVE   0x04
 #define WCNC_STATUS_HOMING_ACTIVE   0x08
+#define WCNC_STATUS_GALVO           0x10   /* v1.4: the galvo output is running (WCNC_CFG_GALVO_MODE):
+                                              X and Y are the mirrors of a scan head */
 
 /* Stream flags (wcnc_status_report_t.stream_flags, v1.2) */
 #define WCNC_STREAM_PROBE_TRIPPED   0x01   /* A probe segment of the active stream hit the
@@ -450,6 +459,52 @@ typedef enum {
                                               need is an auxiliary input.  It decides the pin of
                                               every function that has not been given one with
                                               WCNC_CFG_PIN_*; takes effect after a restart. */
+    WCNC_CFG_GALVO_MODE         = 0x0602,  /* uint8 (v1.4): 0=X and Y drive motors, 1=X and Y are
+                                              the two mirrors of a galvo scan head, told where to
+                                              stand over XY2-100.  The four terminals of X and Y
+                                              then carry its signals - X step: CLOCK, X direction:
+                                              SYNC, Y step: CHANNEL X, Y direction: CHANNEL Y - to
+                                              be made differential by a line driver (AM26C31) on
+                                              the way to the scan head.  X and Y are moved exactly
+                                              as before, by segments and by jogging, but position 0
+                                              is the middle of the field, they have no switches and
+                                              nothing to home (they always count as homed, and a
+                                              home command leaves them out), and past an end of
+                                              the field a mirror waits at the end.  The direction
+                                              inversion of X and Y (WCNC_CFG_INVERT_DIR) turns a
+                                              mirror the other way; their step inversion means
+                                              nothing.  ESP32-S3 boards only; takes effect after a
+                                              restart, and WCNC_STATUS_GALVO says that it has. */
+    WCNC_CFG_GALVO_COUNTS       = 0x0603,  /* uint8 (v1.4): how many of the scan head's 65536
+                                              positions one step of X or Y is, 1..64 (anything
+                                              else is taken as 16).  More gives more speed - a
+                                              mirror can be given no more steps a second than a
+                                              motor - and a coarser grid for the ends of moves;
+                                              between them the mirror is led position by
+                                              position whatever this is.  Takes effect after a
+                                              restart. */
+    WCNC_CFG_GALVO_CHECK        = 0x0604,  /* uint32 (v1.4), not a setting.  Written (any value,
+                                              with nothing moving): the device reads its galvo
+                                              signals back from its own pins and sees that they
+                                              are XY2-100.  For a board on the bench with no scan
+                                              head connected: it takes half a second, in which the
+                                              positions sent are a test pattern and the clock runs
+                                              two hundred times too slow.  Read: how the last one
+                                              went - bits 31..24: 0 none made, 1 good, 2 the galvo
+                                              output is not on, 4 nothing on the clock pin, 5 a
+                                              signal changed as the clock fell, 6 a word wrong, 7
+                                              the positions not those sent, 8 the words not made
+                                              anew, 9 clock or word rate wrong at speed, 10 not
+                                              made because the machine was moving (3: a fault in
+                                              the firmware); bits 23..12: words read back good;
+                                              bits 11..0: the clock counted on its pin at its real
+                                              speed, in kHz (2000), 0 if it could not be counted. */
+    WCNC_CFG_GALVO_LATE         = 0x0605,  /* uint32 (v1.4), read only: how many times since it
+                                              started the galvo output made its words late - so
+                                              late that some went out a second time unchanged, or
+                                              all but did (the mirrors then stand still for up to
+                                              a third of a millisecond, and catch up).  It should
+                                              stay 0. */
 
     /* I/O module configuration */
     WCNC_CFG_IO_PIN_COUNT       = 0x0610,  /* uint8: number of I/O channels */

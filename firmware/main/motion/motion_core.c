@@ -39,6 +39,7 @@ enum { H_START = 0, H_CLEAR, H_SEEK, H_PULLOFF, H_LATCH, H_FINAL, H_DONE };
 
 typedef struct {
     uint8_t  mask;
+    uint8_t  mirrors;                       /* axes asked for that are a scan head's mirrors: nothing to do for them */
     int8_t   dir[WCNC_MAX_AXES];
     double   seek[WCNC_MAX_AXES], latch[WCNC_MAX_AXES];
     int32_t  pull[WCNC_MAX_AXES];
@@ -641,8 +642,24 @@ static bool start_homing(uint8_t mask, uint8_t dir_mask, const double seek[], co
     mask &= (uint8_t)((1u << WCNC_MAX_AXES) - 1);
     if (!mask) return false;
 
+    /* A mirror has nothing to home: it is where the controller says it is. */
+    uint8_t mirrors = mask & mc.cfg.galvo_mask;
+    mask &= (uint8_t)~mirrors;
+    if (!mask) {
+        logf_("Homing axes 0x%02X: mirrors, nothing to do", mirrors, 0);
+        if (mc.host_ip) {
+            wcnc_home_complete_packet_t pkt;
+            memset(&pkt, 0, sizeof(pkt));
+            pkt.axis_mask = mirrors;
+            pkt.success = 1;
+            send_packet(&pkt, WCNC_PKT_HOME_COMPLETE, sizeof(pkt), mc.host_ip, mc.status_port);
+        }
+        return true;
+    }
+
     homing_t *h = &mc.home;
     memset(h, 0, sizeof(*h));
+    h->mirrors = mirrors;
     int owner = -1;
     for (int i = 0; i < WCNC_MAX_AXES; i++)
         if ((mask & (1u << i)) && sw_in[i] < WCNC_MAX_AXES && owner < 0) owner = i;
@@ -715,7 +732,7 @@ static void home_finish(void)
     if (mc.host_ip) {
         wcnc_home_complete_packet_t pkt;
         memset(&pkt, 0, sizeof(pkt));
-        pkt.axis_mask = h->mask;
+        pkt.axis_mask = h->mask | h->mirrors;
         pkt.success = 1;
         send_packet(&pkt, WCNC_PKT_HOME_COMPLETE, sizeof(pkt), mc.host_ip, mc.status_port);
     }
@@ -1260,7 +1277,8 @@ static void send_status(void)
         if (sync == 1) r->stream_flags |= WCNC_STREAM_WAIT_INDEX;
         else if (sync == 2) r->stream_flags |= WCNC_STREAM_SPINDLE_SYNC;
     }
-    r->homed_mask = mc.homed_mask;
+    r->homed_mask = mc.homed_mask | mc.cfg.galvo_mask;
+    if (mc.cfg.galvo_mask) r->flags |= WCNC_STATUS_GALVO;
     if (mc.state == WCNC_STATE_JOG) {
         for (int i = 0; i < WCNC_MAX_AXES; i++)
             if (mc.v[i] != 0.0 || mc.target[i] != 0.0) r->jog_mask |= (uint8_t)(1u << i);
@@ -1311,7 +1329,7 @@ void mc_tick(void)
         /* Limit switches: an operated switch stops anything but homing */
         if ((mc.state == WCNC_STATE_RUN || mc.state == WCNC_STATE_JOG) && se_active() && !se_paused() &&
             !(mc.io_flags & WCNC_IO_FLAG_LIMIT_OVERRIDE)) {
-            uint8_t lim = mc_hal_limit_inputs() & mc.cfg.limit_enable_mask;
+            uint8_t lim = mc_hal_limit_inputs() & mc.cfg.limit_enable_mask & (uint8_t)~mc.cfg.galvo_mask;
             if (lim) {
                 int axis = 0;
                 while (!(lim & (1u << axis))) axis++;

@@ -17,6 +17,8 @@
 #include "../../main/motion/motion_core.h"
 #include "../../main/motion/step_engine.h"
 #include "../../main/motion/spindle_track.h"
+#include "../../main/motion/galvo_xy2.h"
+#include "../../main/motion/galvo_out.h"
 #include "se_port.h"
 
 #ifdef _WIN32
@@ -227,6 +229,89 @@ static void duty_follow(void)
     }
 }
 
+/* ------------------------------------------------------------------ galvo
+ * The galvo output as the ESP32-S3 sends it (firmware/main/motion/galvo_out.c):
+ * a ring of blocks of words that goes out round and round without a break,
+ * each block made again, the moment it has gone, from where X and Y then
+ * are.  And at the far end of the cable a scan head: it has the three
+ * signals and nothing else, a sample for each period of the clock, finds
+ * the end of a word by the sync signal and takes the word if its control
+ * bits and its parity are right.
+ *
+ * With the galvo output on, the step and direction terminals of X and Y
+ * carry its signals: no step pulse leaves them, whatever the step engine
+ * does (pc_step). */
+#define GALVO_TRACE_MAX 400000
+static struct {
+    bool     on;
+    xy2_t    xy2;
+    uint32_t ring[GALVO_RING][GALVO_BLOCK_WORDS * XY2_WORD_CELLS];
+    int      next;                  /* the block that has gone out when next_us comes */
+    uint64_t next_us;
+    int32_t  engine[2];             /* where the step engine has X and Y, counted from its steps */
+    /* the scan head */
+    uint32_t x, y;                  /* the bits of the words being received */
+    int      bits;
+    bool     locked;                /* the end of a word has been seen */
+    uint64_t taken, refused;
+    int32_t  pos[2];                /* where the last good words put the mirrors, 0..65535 */
+    bool     trace;
+} s_galvo;
+static struct { double t; int32_t x, y; } s_galvo_trace[GALVO_TRACE_MAX];
+
+/* The check a controller makes of its own galvo signals (WCNC_CFG_GALVO_CHECK)
+ * reads them back from its pins.  A PC has no pins: here it is the scan head
+ * at the end of the cable that says how the words have been - enough for a
+ * host's side of the check to be tried, and no proof of a board's. */
+static uint32_t s_galvo_check = 0;
+static int s_galvo_n = 0;
+
+static int galvo_ones(uint32_t v) { int n = 0; while (v) { n += (int)(v & 1u); v >>= 1; } return n; }
+
+/* One period of the clock at the scan head, ending at the time given. */
+static void galvo_head(uint8_t signals, uint64_t t_us)
+{
+    s_galvo.x = (s_galvo.x << 1) | ((signals & XY2_CHANNEL_X) ? 1u : 0u);
+    s_galvo.y = (s_galvo.y << 1) | ((signals & XY2_CHANNEL_Y) ? 1u : 0u);
+    s_galvo.bits++;
+    if (signals & XY2_SYNC) return;                 /* sync is low for the last bit of a word only */
+    if (s_galvo.locked) {
+        bool good = s_galvo.bits == XY2_WORD_BITS &&
+                    (s_galvo.x >> 17) == 1u && (s_galvo.y >> 17) == 1u &&
+                    galvo_ones(s_galvo.x) % 2 == 0 && galvo_ones(s_galvo.y) % 2 == 0;
+        if (good) {
+            s_galvo.pos[0] = (int32_t)((s_galvo.x >> 1) & 0xFFFFu);
+            s_galvo.pos[1] = (int32_t)((s_galvo.y >> 1) & 0xFFFFu);
+            s_galvo.taken++;
+            if (s_galvo.trace && s_galvo_n < GALVO_TRACE_MAX) {
+                s_galvo_trace[s_galvo_n].t = (double)t_us;
+                s_galvo_trace[s_galvo_n].x = s_galvo.pos[0];
+                s_galvo_trace[s_galvo_n].y = s_galvo.pos[1];
+                s_galvo_n++;
+            }
+        } else {
+            s_galvo.refused++;
+        }
+    }
+    s_galvo.locked = true;
+    s_galvo.x = s_galvo.y = 0;
+    s_galvo.bits = 0;
+}
+
+/* A block has gone out: the scan head has had it, and it is made again. */
+static void galvo_block(void)
+{
+    uint32_t *block = s_galvo.ring[s_galvo.next];
+    const uint8_t *bytes = (const uint8_t *)block;
+    uint64_t began = s_galvo.next_us - GALVO_BLOCK_US;
+    for (int i = 0; i < GALVO_BLOCK_WORDS * XY2_WORD_BITS; i++)
+        galvo_head(bytes[i], began + (uint64_t)(i + 1) * XY2_WORD_US / XY2_WORD_BITS);
+    int32_t at[2] = { se_position_now(0), se_position_now(1) };
+    xy2_fill(&s_galvo.xy2, block, GALVO_BLOCK_WORDS, at);
+    s_galvo.next = (s_galvo.next + 1) % GALVO_RING;
+    s_galvo.next_us += GALVO_BLOCK_US;
+}
+
 void pc_laser(uint16_t power)
 {
     m.laser = power;
@@ -241,6 +326,19 @@ void pc_laser(uint16_t power)
 
 void pc_step(uint8_t mask)
 {
+    if (s_galvo.on) {                               /* X and Y have no step terminals: see above */
+        for (int i = 0; i < 2; i++) {
+            if (!(mask & (1u << i))) continue;
+            s_galvo.engine[i] += m.dir_neg[i] ? -1 : 1;
+            if (i == s_trace_axis && s_trace_n < TRACE_MAX) {
+                s_trace[s_trace_n].t = (double)pc_now_us;
+                s_trace[s_trace_n].turns = 0.0;
+                s_trace[s_trace_n].pos = s_galvo.engine[i];
+                s_trace_n++;
+            }
+        }
+        mask &= 0xFC;
+    }
     if (s_links.on && s_links.missing != 3 && (mask & (1u << 2))) {     /* the Z step pulse on the index input */
         if (sp.mode == SPT_QUADRATURE && sp.index) spt_index(pc_now_us);
         else if (sp.mode == SPT_PULSES) spt_pulse(pc_now_us);
@@ -341,6 +439,8 @@ static void cfg_defaults(void)
     cfg_def(WCNC_CFG_ENCODER_PPR, WCNC_VAL_UINT16, 0, 0);
     cfg_def(WCNC_CFG_ENCODER_MODE, WCNC_VAL_UINT8, 0, 0);
     cfg_def(WCNC_CFG_MACHINE_LAYOUT, WCNC_VAL_UINT8, 0, 0);
+    cfg_def(WCNC_CFG_GALVO_MODE, WCNC_VAL_UINT8, 0, 0);
+    cfg_def(WCNC_CFG_GALVO_COUNTS, WCNC_VAL_UINT8, XY2_COUNTS_PER_STEP_DEFAULT, 0);
     cfg_def(WCNC_CFG_PIN_MISC_IN0, WCNC_VAL_UINT8, 18, 0);
     cfg_def(WCNC_CFG_PIN_MISC_IN1, WCNC_VAL_UINT8, 21, 0);
     cfg_def(WCNC_CFG_PIN_MISC_IN2, WCNC_VAL_UINT8, 36, 0);
@@ -403,6 +503,27 @@ static void apply_layout(void)
 static void apply_timing(void)
 {
     se_set_timing(cfg_u(WCNC_CFG_STEP_PULSE_US), cfg_u(WCNC_CFG_DIR_SETUP_US));
+    /* (the direction inversion of X and Y turns a mirror the other way, at once) */
+    s_galvo.xy2.reversed[0] = (cfg_u(WCNC_CFG_INVERT_DIR) & 1u) != 0;
+    s_galvo.xy2.reversed[1] = (cfg_u(WCNC_CFG_INVERT_DIR) & 2u) != 0;
+}
+
+/* What a controller does about the galvo output when it starts: with the
+ * setting on (and not as an I/O module) the ring is filled with where X and
+ * Y are - the middle of the field - and sending begins. */
+static void galvo_begin(void)
+{
+    bool trace = s_galvo.trace;
+    memset(&s_galvo, 0, sizeof(s_galvo));
+    s_galvo.trace = trace;
+    s_galvo_check = 0;                  /* (a controller that has just started has made no check) */
+    s_galvo.on = cfg_u(WCNC_CFG_GALVO_MODE) == 1 && !m.io_module;
+    xy2_init(&s_galvo.xy2, (int)cfg_u(WCNC_CFG_GALVO_COUNTS),
+             (cfg_u(WCNC_CFG_INVERT_DIR) & 1u) != 0, (cfg_u(WCNC_CFG_INVERT_DIR) & 2u) != 0);
+    if (!s_galvo.on) return;
+    int32_t at[2] = { se_position_now(0), se_position_now(1) };
+    for (int b = 0; b < GALVO_RING; b++) xy2_fill(&s_galvo.xy2, s_galvo.ring[b], GALVO_BLOCK_WORDS, at);
+    s_galvo.next_us = pc_now_us + GALVO_BLOCK_US;
 }
 
 /* ------------------------------------------------------------------ outbox */
@@ -428,6 +549,7 @@ void mc_hal_load_config(mc_config_t *c)
     c->idle_release_ms = (uint16_t)cfg_u(WCNC_CFG_STEP_IDLE_DELAY_MS);
     c->status_interval_ms = (uint16_t)cfg_u(WCNC_CFG_STATUS_INTERVAL_MS);
     c->io_module = m.io_module;
+    c->galvo_mask = s_galvo.on ? 0x03 : 0;
 }
 
 uint8_t mc_hal_limit_inputs(void)
@@ -604,6 +726,9 @@ EXPORT void fws_init(int io_module, int encoder_ppr, uint32_t fw_version)
     apply_layout();
     se_init();
     apply_timing();
+    s_galvo.trace = false;
+    s_galvo_n = 0;
+    galvo_begin();
     mc_init();
 }
 
@@ -622,6 +747,10 @@ EXPORT void fws_run(uint64_t now_us)
             next = sp.at + SPIN_STEP_US;
             what = 2;
         }
+        if (s_galvo.on && s_galvo.next_us <= next) {
+            next = s_galvo.next_us;
+            what = 3;
+        }
         if (next > now_us) break;
         if (pc_now_us < next) pc_now_us = next;
         if (what == 1) {
@@ -631,6 +760,8 @@ EXPORT void fws_run(uint64_t now_us)
             se_isr();
         } else if (what == 2) {
             spin_step();
+        } else if (what == 3) {
+            galvo_block();
         } else {
             s_last_tick_us += 1000u;
             mc_tick();
@@ -796,7 +927,12 @@ EXPORT int fws_tcp(const uint8_t *data, int len, uint8_t *resp, int resp_size)
         memset(&r, 0, sizeof(r));
         r.key = q.key;
         cfg_item_t *c = cfg_find(q.key);
-        if (c) {
+        if (q.key == WCNC_CFG_GALVO_CHECK) {
+            r.value_type = WCNC_VAL_UINT32;
+            memcpy(r.value, &s_galvo_check, 4);
+        } else if (q.key == WCNC_CFG_GALVO_LATE) {
+            r.value_type = WCNC_VAL_UINT32;         /* (never late: here the words are made by the clock itself) */
+        } else if (c) {
             r.value_type = c->type;
             if (c->type == WCNC_VAL_FLOAT) memcpy(r.value, &c->f, 4);
             else if (c->type == WCNC_VAL_STRING) memcpy(r.value, c->s, sizeof(r.value));
@@ -814,7 +950,14 @@ EXPORT int fws_tcp(const uint8_t *data, int len, uint8_t *resp, int resp_size)
             wcnc_config_packet_t q;
             memcpy(&q, copy, sizeof(q));
             cfg_item_t *c = cfg_find(q.key);
-            if (!c && s_cfg_count < (int)(sizeof(s_cfg) / sizeof(s_cfg[0]))) {
+            if (q.key == WCNC_CFG_GALVO_CHECK) {        /* not a setting: the check is made */
+                uint32_t words = s_galvo.taken > 4095u ? 4095u : (uint32_t)s_galvo.taken;
+                if (mc_busy()) s_galvo_check = (uint32_t)GALVO_CHECK_BUSY << 24;
+                else if (!s_galvo.on) s_galvo_check = (uint32_t)GALVO_CHECK_NOT_RUNNING << 24;
+                else s_galvo_check = ((uint32_t)(s_galvo.refused || !s_galvo.taken ? GALVO_CHECK_BAD_WORD : GALVO_CHECK_GOOD) << 24) |
+                                     (words << 12) | 2000u;
+                c = NULL;
+            } else if (!c && s_cfg_count < (int)(sizeof(s_cfg) / sizeof(s_cfg[0]))) {
                 c = &s_cfg[s_cfg_count++];
                 memset(c, 0, sizeof(*c));
                 c->key = q.key;
@@ -832,7 +975,8 @@ EXPORT int fws_tcp(const uint8_t *data, int len, uint8_t *resp, int resp_size)
                 mc_config_changed();
                 links_follow();             /* (spindle PWM and charge pump settings take effect at once) */
                 if (c->u != before && (q.key == WCNC_CFG_MACHINE_LAYOUT || q.key == WCNC_CFG_ENCODER_PPR ||
-                                       q.key == WCNC_CFG_ENCODER_MODE))
+                                       q.key == WCNC_CFG_ENCODER_MODE || q.key == WCNC_CFG_GALVO_MODE ||
+                                       q.key == WCNC_CFG_GALVO_COUNTS))
                     s_restart_pending = true;
             }
         }
@@ -856,7 +1000,9 @@ EXPORT int fws_tcp(const uint8_t *data, int len, uint8_t *resp, int resp_size)
             apply_layout();
             pc_alarm_set = false;
             se_init();
+            memset(m.dir_neg, 0, sizeof(m.dir_neg));    /* (the direction pins are put to rest as it starts) */
             apply_timing();
+            galvo_begin();
             mc_init();
             mc_config_changed();
             s_boot_us = pc_now_us;
@@ -958,6 +1104,47 @@ EXPORT void fws_get(fws_info_t *o)
     o->index_count = spt_index_count();
     o->laser_mode = m.out.laser;
     o->laser = se_laser();
+}
+
+/* The galvo output and the scan head on it. */
+typedef struct {
+    int32_t  on;
+    int32_t  counts_per_step;
+    int32_t  x, y;                  /* where the scan head has been told to put the mirrors, 0..65535 */
+    int32_t  engine_x, engine_y;    /* where the step engine has X and Y, counted from its steps */
+    uint64_t taken, refused;        /* words the scan head took, and words it would not */
+} fws_galvo_t;
+
+EXPORT void fws_galvo(fws_galvo_t *o)
+{
+    memset(o, 0, sizeof(*o));
+    o->on = s_galvo.on;
+    o->counts_per_step = s_galvo.xy2.counts_per_step;
+    o->x = s_galvo.pos[0];
+    o->y = s_galvo.pos[1];
+    o->engine_x = s_galvo.engine[0];
+    o->engine_y = s_galvo.engine[1];
+    o->taken = s_galvo.taken;
+    o->refused = s_galvo.refused;
+}
+
+/* Record every word the scan head takes (from now; what was recorded is dropped). */
+EXPORT void fws_galvo_trace(int on)
+{
+    s_galvo.trace = on != 0;
+    s_galvo_n = 0;
+}
+
+EXPORT int fws_galvo_read(double *t, int32_t *x, int32_t *y, int max)
+{
+    int n = s_galvo_n < max ? s_galvo_n : max;
+    for (int i = 0; i < n; i++) {
+        t[i] = s_galvo_trace[i].t;
+        x[i] = s_galvo_trace[i].x;
+        y[i] = s_galvo_trace[i].y;
+    }
+    s_galvo_n = 0;
+    return n;
 }
 
 EXPORT void fws_clear_stats(void)

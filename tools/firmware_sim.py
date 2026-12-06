@@ -33,6 +33,14 @@ screw cutting.  It follows the spindle output unless told otherwise:
     {"cmd":"trace_read"}
     {"cmd":"laser_trace"}                        record every change of the laser's power from now
     {"cmd":"laser_read"}                         [[microseconds, power 0..65535, steps of each axis], ...]
+
+With the galvo output on (setting 0x0602, see tools/galvo_test.py) no step pulse
+leaves the X and Y terminals: the XY2-100 words do, and a scan head on the end
+of them takes them in.  {"cmd":"get"} then has under "galvo" where it has been
+told to put its mirrors and how many words it took and refused.
+
+    {"cmd":"galvo_trace","on":1}                 record every word the scan head takes from now
+    {"cmd":"galvo_read"}                         [[microseconds, X mirror 0..65535, Y mirror], ...]
 """
 
 import argparse
@@ -52,7 +60,7 @@ STATE_NAMES = ["IDLE", "RUN", "HOLD", "JOG", "HOMING", "PROBING", "ALARM", "ESTO
 # Whole-number settings reported on the automation port (rates, timing, polarity, homing, spindle)
 CFG_INT_KEYS = (list(range(0x0010, 0x0016)) + list(range(0x0020, 0x0026)) + list(range(0x0100, 0x0104)) +
                 list(range(0x0300, 0x0303)) + list(range(0x0310, 0x0316)) + list(range(0x0320, 0x0324)) +
-                [0x0400] + list(range(0x0430, 0x0434)))
+                [0x0400] + list(range(0x0430, 0x0434)) + [0x0602, 0x0603])
 
 
 class Info(ctypes.Structure):
@@ -68,8 +76,17 @@ class Info(ctypes.Structure):
                 ("tracked_rpm_milli", ctypes.c_uint32), ("index_count", ctypes.c_uint32),
                 ("laser_mode", ctypes.c_int32), ("laser", ctypes.c_int32)]
 
+
+class Galvo(ctypes.Structure):
+    _fields_ = [("on", ctypes.c_int32), ("counts_per_step", ctypes.c_int32),
+                ("x", ctypes.c_int32), ("y", ctypes.c_int32),
+                ("engine_x", ctypes.c_int32), ("engine_y", ctypes.c_int32),
+                ("taken", ctypes.c_uint64), ("refused", ctypes.c_uint64)]
+
+
 TRACE_MAX = 200000
 LASER_TRACE_MAX = 100000
+GALVO_TRACE_MAX = 400000
 
 
 def load_library(path):
@@ -105,6 +122,10 @@ def load_library(path):
                                            ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
             lib.fws_laser_trace.argtypes = [ctypes.c_int]
             lib.fws_laser_read.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int32),
+                                           ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
+            lib.fws_galvo.argtypes = [ctypes.POINTER(Galvo)]
+            lib.fws_galvo_trace.argtypes = [ctypes.c_int]
+            lib.fws_galvo_read.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int32),
                                            ctypes.POINTER(ctypes.c_int32), ctypes.c_int]
             return lib
     sys.exit("The firmware library was not found. Build it first:\n"
@@ -372,6 +393,15 @@ class FirmwareSim:
                 pos = (ctypes.c_int32 * (LASER_TRACE_MAX * AXES))()
                 n = self.lib.fws_laser_read(t, power, pos, LASER_TRACE_MAX)
                 return {"laser": [[t[i], power[i]] + list(pos[i * AXES:(i + 1) * AXES]) for i in range(n)]}
+            elif cmd == "galvo_trace":
+                self.lib.fws_galvo_trace(int(req.get("on", 1)))
+            elif cmd == "galvo_read":
+                # every word the scan head has taken since the trace was begun: [time in us, X, Y]
+                t = (ctypes.c_double * GALVO_TRACE_MAX)()
+                x = (ctypes.c_int32 * GALVO_TRACE_MAX)()
+                y = (ctypes.c_int32 * GALVO_TRACE_MAX)()
+                n = self.lib.fws_galvo_read(t, x, y, GALVO_TRACE_MAX)
+                return {"galvo": [[t[i], x[i], y[i]] for i in range(n)]}
             elif cmd == "log":
                 return {"log": list(self.log_lines)}
             elif cmd == "hold":
@@ -389,6 +419,8 @@ class FirmwareSim:
                 return {"ok": bool(self.lib.fws_legacy_push(seg))}
             info = Info()
             self.lib.fws_get(ctypes.byref(info))
+            galvo = Galvo()
+            self.lib.fws_galvo(ctypes.byref(galvo))
             return {
                 "state": STATE_NAMES[info.state] if 0 <= info.state < len(STATE_NAMES) else str(info.state),
                 "alarm": info.alarm, "pos": list(info.pos), "phys": list(info.phys),
@@ -403,6 +435,10 @@ class FirmwareSim:
                 "sync": info.sync,
                 "spindle": dict(turns=info.spindle_turns, rpm=round(info.spindle_rpm, 3),
                                 tracked_rpm=info.tracked_rpm_milli / 1000.0, index_count=info.index_count),
+                # the galvo output: where the scan head has been told to put its mirrors (0..65535),
+                # the words it took and the words it would not, and where the step engine has X and Y
+                "galvo": dict(on=bool(galvo.on), counts_per_step=galvo.counts_per_step, x=galvo.x, y=galvo.y,
+                              taken=galvo.taken, refused=galvo.refused, engine=[galvo.engine_x, galvo.engine_y]),
                 "force": dict(self.force), "stats": dict(self.stats),
                 "cfg": {("0x%04X" % k): self.lib.fws_cfg(k) for k in CFG_INT_KEYS},
             }

@@ -15,6 +15,8 @@ idf_component_register(
         "motion/step_engine.c"
         "motion/timed_exec.c"
         "motion/spindle_track.c"
+        "motion/galvo_xy2.c"
+        "motion/galvo_out.c"
         "motion/motion_core.c"
         "motion/motion_control.c"
         "motion/planner.c"
