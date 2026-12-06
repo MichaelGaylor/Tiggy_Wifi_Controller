@@ -13,9 +13,11 @@ XY2-100, on the four terminals the two motors had:
     Y direction terminal   CHANNEL Y    the mirror that Y moves
 
 DISCONNECT THE X AND Y MOTOR DRIVES FIRST.  A drive left on those terminals
-is sent the clock and the words as step pulses.  (A scan head takes each
-signal as a pair of wires, which a line driver such as the AM26C31 makes of
-them: see the README.)
+is sent the clock and the words as step pulses.  Nothing else may be on them
+either: the link wire of spindle_loopback_test.py, if it is still on the
+board, would put the 2 MHz clock into the spindle sensor's input.  (A scan
+head takes each signal as a pair of wires, which a line driver such as the
+AM26C31 makes of them: see the README.)
 
     python tools/galvo_check.py 192.168.1.50                  how it is
     python tools/galvo_check.py 192.168.1.50 --on             on (the controller restarts)

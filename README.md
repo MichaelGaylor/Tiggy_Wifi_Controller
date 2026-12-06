@@ -235,7 +235,7 @@ python tools/spindle_loopback_test.py <ip> --bench    # counts its own step puls
 
 It changes settings (the spindle sensor, and which terminal is X step and which the spindle output) and puts them back at the end, so nothing but the wire may be connected to those two terminals. The file says what is measured and how.
 
-The galvo output checks itself with nothing wired at all - and with no scan head connected, and no drives on X and Y (see "A galvo scan head" above):
+The galvo output checks itself with nothing wired at all - and with no scan head connected, no drives on X and Y, and the link wire of the test above taken off (see "A galvo scan head" above):
 
 ```bash
 python tools/galvo_check.py <ip> --on        # the galvo output on (the controller restarts)
