@@ -422,8 +422,38 @@ def write_ini(m, path, buffer_ms=200):
         f.write("\n".join(out))
 
 
+def own_outputs(folder):
+    """The auxiliary outputs (0 to 4) that postgui.hal, the user's own file, connects to
+    something."""
+    taken = set()
+    try:
+        with open(os.path.join(folder, "postgui.hal")) as f:
+            for line in f:
+                words = line.split("#", 1)[0].split()
+                taken.update(n for n in range(5) if "tiggy.output.%d" % n in words)
+    except OSError:
+        pass
+    return taken
+
+
+def relays(m, folder=None):
+    """The auxiliary outputs that are switched with the spindle and the coolant, as (output 0 to 4,
+    the signal it is put on, what it is on with) - on the Tiggy carrier board, relays 1 to 3.
+    The controller itself switches only its spindle output with the spindle, and nothing with
+    the coolant.  Given the configuration's folder, an output that its postgui.hal - the user's
+    own file - connects to something is left out: it is the user's."""
+    taken = own_outputs(folder) if folder else set()
+    every = [(1, "coolant-flood", "with flood (M8)"), (2, "coolant-mist", "with mist (M7)")]
+    if m["spindle"] != "n":
+        every.insert(0, (0, "spindle-on", "while the spindle runs, either way"))
+    return [r for r in every if r[0] not in taken]
+
+
 def write_hal(m, path):
     joints = m["joints"]
+    taken = own_outputs(os.path.dirname(path))
+    switched = [r for r in relays(m) if r[0] not in taken]
+    relay = {signal: " tiggy.output.%d" % n for n, signal, _what in switched}
     outs = outputs(m)
     in_order = outs == list(range(len(joints)))
     out = []
@@ -524,8 +554,19 @@ def write_hal(m, path):
         w("net spindle-index-enable tiggy.spindle-index-enable <=> spindle.0.index-enable")
         w("# ...the thread itself, that is: the rapid moves between passes go by the clock again")
         w("net motion-type          motion.motion-type         => tiggy.motion-type")
-    w("net coolant-flood iocontrol.0.coolant-flood => tiggy.coolant-flood")
-    w("net coolant-mist  iocontrol.0.coolant-mist  => tiggy.coolant-mist")
+    w("# The controller is only told that the coolant is on (tiggy.coolant-flood, -mist), to pass")
+    w("# it on in its reports: it switches nothing with that.  What switches something is an")
+    w("# auxiliary output - on the Tiggy carrier board relays 1, 2 and 3, which it has with its")
+    w("# terminals used for four axes.  So:")
+    for n, _signal, what in relays(m):
+        w("#     tiggy.output.%d   auxiliary output %d, relay %d   %s" % (
+            n, n + 1, n + 1, "connected in postgui.hal, and left to it" if n in taken else "on " + what))
+    w("# To use one of them for something else, connect it in postgui.hal and save the")
+    w("# configuration again from the set-up program, which then leaves it out here.")
+    if "spindle-on" in relay:
+        w("net spindle-on      spindle.0.on            =>" + relay["spindle-on"])
+    w("net coolant-flood iocontrol.0.coolant-flood => tiggy.coolant-flood" + relay.get("coolant-flood", ""))
+    w(("net coolant-mist  iocontrol.0.coolant-mist  => tiggy.coolant-mist " + relay.get("coolant-mist", "")).rstrip())
     w("")
     w("# --- probe ---")
     w("# The machine travels on for about a quarter of a second after the probe touches:")
@@ -543,8 +584,15 @@ def write_hal(m, path):
     w("net tool-prepare     iocontrol.0.tool-prepare     => iocontrol.0.tool-prepared")
     w("")
     w("# --- free for your own use ---")
-    w("# tiggy.output.0 to .4    the controller's auxiliary outputs, e.g.")
-    w("#     net light motion.digital-out-00 => tiggy.output.0        (M64 P0 / M65 P0)")
+    free = [n for n in range(5) if n not in taken and " tiggy.output.%d" % n not in relay.values()]
+    if free:
+        def listed(items):
+            return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+        w("# %-23s the controller's auxiliary output%s %s, which nothing above uses, e.g." % (
+            listed(["tiggy.output.%d" % free[0]] + [".%d" % n for n in free[1:]]), "s" if len(free) > 1 else "",
+            listed(["%d" % (n + 1) for n in free])))
+        w("#     net light motion.digital-out-00 => tiggy.output.%d        (M64 P0 / M65 P0)"
+          % next((n for n in (3, 4) if n in free), free[0]))
     w("# tiggy.input.0 to .3     its auxiliary inputs (and -not), e.g.")
     w("#     net door tiggy.input.0 => motion.digital-in-00           (M66 P0)")
     w("# tiggy.estop-input       its E-stop input; tiggy.spindle-speed-fb the spindle sensor (rev/s),")

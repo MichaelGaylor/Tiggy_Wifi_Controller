@@ -7,7 +7,8 @@ LinuxCNC starts it in place of its user interface.  It then does what an
 operator would - leave E-stop, switch on, home, jog, type MDI commands, run
 a program, pause, abort, probe, hit E-stop - and after each step compares
 where LinuxCNC believes the machine is with where the simulated controller
-(tools/firmware_sim.py) really is, to the step.
+(tools/firmware_sim.py) really is, to the step.  It also switches the spindle
+and the coolant, and looks at the controller's auxiliary outputs for them.
 
 TIGGY_TEST_PLAN     basic (default), switches (a machine with home switches),
                     threading (G33 on a mill), lathe (X and Z, G33 and G76) or
@@ -221,6 +222,42 @@ class Session:
             self.mdi(text)
             self.check_position(text)
         self.healthy("MDI")
+
+    def step_relays(self):
+        """The auxiliary outputs the set-up program gives the spindle, flood and mist (relays 1, 2
+        and 3 of the carrier board), as the controller has them: on with what they follow, off
+        with it, off in an E-stop and not back by themselves after it."""
+        def outputs(want, when):
+            deadline = time.time() + 2.0
+            while True:
+                got = self.sim.get()["outputs"]["misc"]
+                if got == want:
+                    return
+                check(time.time() < deadline, "%s the auxiliary outputs are %d, not %d" % (when, got, want))
+                time.sleep(0.02)
+        outputs(0, "before anything is switched on")
+        self.mdi("M3 S1000")
+        outputs(1, "with the spindle running")
+        self.mdi("M8")
+        outputs(1 | 2, "with the spindle and flood")
+        self.mdi("M7")
+        outputs(1 | 2 | 4, "with the spindle, flood and mist")
+        self.mdi("M5")
+        outputs(2 | 4, "with the spindle stopped")
+        self.mdi("M4 S1000")
+        outputs(1 | 2 | 4, "with the spindle running the other way")
+        self.mdi("M9")
+        outputs(1, "after M9")
+        self.mdi("M8")
+        outputs(1 | 2, "with the spindle and flood again")
+        self.healthy("relays")
+        self.c.state(linuxcnc.STATE_ESTOP)
+        outputs(0, "in an E-stop")
+        self.machine_on()
+        time.sleep(0.5)
+        outputs(0, "after the E-stop has been reset and the machine switched on")
+        check(all(self.poll().homed[:JOINTS]), "homing was lost over the E-stop")
+        self.errors()                       # (what LinuxCNC says about the E-stop and about being switched on again)
 
     def step_program(self):
         path = os.path.join(os.path.dirname(RESULT) or ".", "tiggy_test.ngc")
@@ -448,7 +485,7 @@ class Session:
 
     def run(self):
         plans = {
-            "basic": [self.step_ready, self.step_on_and_home, self.step_mdi, self.step_program,
+            "basic": [self.step_ready, self.step_on_and_home, self.step_mdi, self.step_relays, self.step_program,
                       self.step_jog_and_abort, self.step_probe, self.step_estop],
             "switches": [self.step_ready, self.step_home_on_switches, self.step_mdi],
             "threading": [self.step_ready, self.step_on_and_home, self.step_threading],

@@ -1081,6 +1081,8 @@ class App(tk.Tk):
                   "Spindle: %s%s" % ({"n": "not switched by the controller", "o": "on and off",
                                      "p": "PWM, %s rpm at full, %d Hz" % (nice(m["max_rpm"]), m["pwm_freq"])}[m["spindle"]],
                                     "; wired for screw cutting (G33, G76)" if m["threading"] else ""),
+                  "Relays: %s" % ("; ".join("output %d %s" % (n + 1, what) for n, _signal, what in gen.relays(
+                      m, os.path.join(CONFIGS, gen.folder_name(m["name"])))) or "none"),
                   "E-stop button on the controller: %s.  Charge pump: %s." % (
                       ("yes" + (", opens when pressed" if m["estop_nc"] else "")) if m["estop"] else "no",
                       "%d Hz" % m["pump"] if m["pump"] else "not used"),

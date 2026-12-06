@@ -65,6 +65,38 @@ X and Z inputs. X positions are diameters (G7) unless you say otherwise, the
 plane is G18, and with a spindle sensor G33 and the G76 threading cycle work
 (see below). The screen is LinuxCNC's lathe screen.
 
+### Relays for the spindle and the coolant
+
+The controller switches its spindle output with the spindle and nothing with
+the coolant, so the configuration the set-up program writes gives the spindle,
+flood and mist an auxiliary output each, in `tiggy.hal`:
+
+| Auxiliary output | Pin | On | On the Tiggy carrier board |
+|---|---|---|---|
+| 1 | `tiggy.output.0` | while the spindle runs, either way (`spindle.0.on`) | relay 1 |
+| 2 | `tiggy.output.1` | with flood (M8) | relay 2 |
+| 3 | `tiggy.output.2` | with mist (M7) | relay 3 |
+
+They go off with M5 and M9, in an E-stop and whenever the machine is switched
+off, and nothing comes back by itself afterwards. The carrier board has its
+relays with its terminals used for four axes; used for six, the same pins drive
+the B and C motors and it has none. A spindle that is "not by the controller"
+gets no relay.
+
+Outputs 4 and 5 (`tiggy.output.3`, `.4`) are free: connect them in
+`postgui.hal`, for example to `motion.digital-out-00` for M64 and M65. To use
+one of the first three for something else, connect that one in `postgui.hal`
+too, then save the configuration again from the set-up program: it sees the
+output there and leaves it out of `tiggy.hal` (the Finish page shows what it
+will switch). Until that is done LinuxCNC will not start: an output cannot be
+connected twice.
+
+One thing to know with screw cutting: the machine runs a fraction of a second
+behind LinuxCNC, and when LinuxCNC switches the spindle off while a move made
+in step with it is still on its way to the motors, the driver keeps the
+spindle output on until that move has been played. Relay 1 follows LinuxCNC
+itself, and lets go that fraction of a second sooner.
+
 ### Finding the controller
 
 With `ADDRESS = auto` the driver looks for the controller on every network
@@ -205,7 +237,7 @@ Loaded with `loadrt tiggy ip=<address or auto> joints=<1-6> [io_ip=<address or a
 | `tiggy.probe` | bit out | probe input |
 | `tiggy.estop-input` | bit out | the controller's E-stop input |
 | `tiggy.input.0` ... `.3` (and `-not`) | bit out | auxiliary inputs |
-| `tiggy.output.0` ... `.4` | bit in | auxiliary outputs |
+| `tiggy.output.0` ... `.4` | bit in | auxiliary outputs 1 to 5. The set-up program connects the first three to the spindle, flood and mist: see [Relays](#relays-for-the-spindle-and-the-coolant) |
 | `tiggy.spindle-forward`, `-reverse` | bit in | spindle |
 | `tiggy.spindle-speed` | float in | spindle speed, rpm |
 | `tiggy.spindle-speed-fb`, `-fb-rpm` | float out | spindle encoder, rev/s and rpm |
@@ -213,7 +245,7 @@ Loaded with `loadrt tiggy ip=<address or auto> joints=<1-6> [io_ip=<address or a
 | `tiggy.spindle-index-enable` | bit io | for `spindle.0.index-enable` |
 | `tiggy.motion-type` | s32 in | from `motion.motion-type`: a move in step with the spindle ends when LinuxCNC goes on to a rapid move (1). Left unconnected, it ends when the machine next stands still |
 | `tiggy.spindle-turns`, `tiggy.spindle-angle` | u32, float out | the controller's own reading of its spindle sensor: turns counted, and how far round the turn it is (0 to 1). They come from the same status report as the joints' `counts`: for checking a sensor, or how a thread lies on the spindle |
-| `tiggy.coolant-flood`, `-mist` | bit in | coolant |
+| `tiggy.coolant-flood`, `-mist` | bit in | the coolant's state, which the controller only passes on in its status reports: it switches no output with it. What switches something is an auxiliary output |
 | `tiggy.buffer-ms` | float out | motion queued at this moment |
 | `tiggy.underruns` | u32 out | times the queue ran short |
 | `tiggy.segments-resent` | u32 out | motion sent again after 40 ms without acknowledgement |

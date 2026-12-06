@@ -231,6 +231,9 @@ def main():
         # ---- save, and open again
         app.book.select(5)
         step("name", lambda: (app.m.update(name="Sim Test"), app.show()))
+        expect("the Finish page says which output goes with the spindle, flood and mist",
+               "Relays: output 1 while the spindle runs, either way; output 2 with flood (M8); output 3 with mist (M7)"
+               in app.summary.get("1.0", "end"))
         picture(app, "6_finish")
         step("save", app.save)
         folder = os.path.join(tc.CONFIGS, "Sim_Test")
@@ -243,6 +246,13 @@ def main():
         hal = open(os.path.join(folder, "tiggy.hal")).read() if files else ""
         expect("X's switch for homing and as a limit, and the spindle's copy for G33",
                "tiggy.switch.0 => joint.0.home-sw-in" in hal and "setp tiggy.switch.0-is-limit 1" in hal and "spindle.0.revs" in hal)
+        nets = " ".join(hal.split())
+        expect("the spindle, flood and mist each switch an auxiliary output: relays 1, 2 and 3 of the carrier board",
+               "net spindle-on spindle.0.on => tiggy.output.0 net" in nets
+               and "net coolant-flood iocontrol.0.coolant-flood => tiggy.coolant-flood tiggy.output.1 net" in nets
+               and "net coolant-mist iocontrol.0.coolant-mist => tiggy.coolant-mist tiggy.output.2 #" in nets)
+        expect("the output shown for one's own use is not one of those three",
+               "net light motion.digital-out-00 => tiggy.output.3 " in nets and "tiggy.output.3 and .4" in nets)
         # a number changed by hand in the INI file since
         if files:
             head, joint = open(os.path.join(folder, "Sim_Test.ini")).read().split("[JOINT_0]", 1)
@@ -252,8 +262,24 @@ def main():
         j = app.m["joints"][0]
         expect("opens again as saved", abs(j["scale"] - 400.0) < 0.01 and j["home_switch"] and j["limit_switch"] and app.m["address"] == "127.0.0.1")
         expect("with a number that was changed by hand in the INI file since", j["vel"] == 42.0)
+        # an output put to a use of one's own in postgui.hal since: flood's
+        own = "net light motion.digital-out-00 => tiggy.output.1    # the lamp over the table\n"
+        if files:
+            with open(os.path.join(folder, "postgui.hal"), "a") as f:
+                f.write(own)
         step("save again", app.save)
         expect("what it replaced is kept beside it", os.path.exists(os.path.join(folder, "Sim_Test.ini.before")))
+        nets = " ".join(open(os.path.join(folder, "tiggy.hal")).read().split()) if files else ""
+        expect("an output that postgui.hal uses is left to it: flood then has no relay, the other two keep theirs",
+               "net coolant-flood iocontrol.0.coolant-flood => tiggy.coolant-flood net coolant-mist" in nets
+               and "tiggy.output.1 auxiliary output 2, relay 2 connected in postgui.hal, and left to it" in nets
+               and "net spindle-on spindle.0.on => tiggy.output.0 net" in nets
+               and "=> tiggy.coolant-mist tiggy.output.2 #" in nets)
+        expect("...and postgui.hal itself is not touched", files and open(os.path.join(folder, "postgui.hal")).read().endswith(own))
+        app.book.select(5)
+        step("the Finish page again", app.show)
+        expect("...and the Finish page says so",
+               "Relays: output 1 while the spindle runs, either way; output 3 with mist (M7)" in app.summary.get("1.0", "end"))
 
         # ---- a lathe
         step("new lathe", lambda: (app.which.set("(a new lathe)"), app.choose()))
@@ -288,6 +314,16 @@ def main():
         step("close", app.close)
         run_after = sim(cmd="get")
         expect("the controller is left at rest", not run_after.get("moving", False))
+
+        # ---- a spindle the controller does not switch (from the terminal wizard)
+        m = gen.ask_machine(gen.Asker(True))
+        m.update(name="NoSpindle", address="127.0.0.1", spindle="n")
+        gen.write_config(m, os.path.join(tc.CONFIGS, "NoSpindle"))
+        nets = " ".join(open(os.path.join(tc.CONFIGS, "NoSpindle", "tiggy.hal")).read().split())
+        expect("a spindle the controller does not switch has no relay; flood and mist keep theirs",
+               "spindle.0.on" not in nets and "spindle-forward" not in nets
+               and "=> tiggy.coolant-flood tiggy.output.1 net" in nets and "=> tiggy.coolant-mist tiggy.output.2 #" in nets
+               and "tiggy.output.0, .3 and .4" in nets)
     finally:
         simulator.terminate()
         shutil.rmtree(home, ignore_errors=True)
